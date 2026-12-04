@@ -172,7 +172,15 @@ function Mixer() {
           {mixer.master && row({ type: "master" }, "Computer sound", "volume-2", mixer.master)}
           {mixer.mic && row({ type: "mic" }, "Microphone", "mic", mixer.mic)}
           <div className="my-2 border-t border-line" />
-          {capabilities?.permission && <PermissionNotice permission={capabilities.permission} onAnswer={(permission) => setMixer((m) => m && { ...m, capabilities: { ...m.capabilities, permission } })} />}
+          {capabilities?.permission && (
+            <PermissionNotice
+              permission={capabilities.permission}
+              onAnswer={(permission) => {
+                touchedAt.current = Date.now(); // a poll sent before the answer would bring the notice back
+                setMixer((m) => m && { ...m, capabilities: { ...m.capabilities, permission } });
+              }}
+            />
+          )}
           {note && (
             <div className="mb-2">
               <Notice tone="warn">{note}</Notice>
