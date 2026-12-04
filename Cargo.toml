@@ -33,7 +33,7 @@ tracing = "0.1"
 ts-rs = { version = "12", features = ["serde-json-impl", "no-serde-warnings"] }
 schemars = "1"
 rand = "0.9"
-reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls", "stream", "http2", "charset", "system-proxy"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream", "http2", "charset", "system-proxy"] }
 
 [profile.release]
 codegen-units = 1
