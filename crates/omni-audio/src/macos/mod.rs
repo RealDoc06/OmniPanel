@@ -123,8 +123,9 @@ struct State {
     /// The last pass left wanted taps missing (a build failed or waits out its backoff,
     /// the system could not be read, permission is not granted): the worker polls.
     retry: bool,
-    /// The permission prompt was shown (once per run), and its answer.
+    /// The permission prompt was shown (once per run), whether it was answered, and the answer.
     prompted: bool,
+    prompt_answered: Arc<AtomicBool>,
     prompt_granted: Arc<AtomicBool>,
     /// Granted is final for the run; other answers are re-checked after `PERMISSION_TTL`.
     granted: bool,
@@ -311,7 +312,11 @@ impl State {
         {
             return status;
         }
-        let status = tcc::status();
+        let mut status = tcc::status();
+        // The status can lag behind the prompt's answer.
+        if status == Some(Permission::Undetermined) && self.prompt_answered.load(Relaxed) {
+            status = Some(Permission::Denied);
+        }
         self.granted = status == Some(Permission::Granted);
         self.checked = Some((Instant::now(), status));
         status
@@ -682,10 +687,11 @@ impl Platform {
             Some(Permission::Undetermined) => {
                 if !std::mem::replace(&mut state.prompted, true) {
                     let wake = self.worker()?;
-                    let granted = state.prompt_granted.clone();
+                    let (answered, granted) = (state.prompt_answered.clone(), state.prompt_granted.clone());
                     // The callback must not take the state lock: it may run before `request` returns.
                     tcc::request(move |ok| {
                         granted.fetch_or(ok, Relaxed);
+                        answered.store(true, Relaxed);
                         let _ = wake.send(Msg::Wake);
                     });
                 }
@@ -778,24 +784,25 @@ impl Backend for Platform {
     fn request_permission(&self) -> Option<Permission> {
         /// Long enough to read the prompt; the UI waits this long at most.
         const ANSWER: Duration = Duration::from_secs(120);
-        let mut state = self.shared.lock();
-        let permission = state.permission();
-        if permission != Some(Permission::Undetermined) {
-            return permission;
+        let answered = {
+            let mut state = self.shared.lock();
+            let permission = state.permission();
+            if permission != Some(Permission::Undetermined) {
+                return permission;
+            }
+            // Shows the prompt unless a volume change already did, as that change would:
+            // its answer wakes the worker, which applies what was set meanwhile.
+            if let Err(e) = self.permit(&mut state)
+                && !matches!(e, AudioError::Permission(_))
+            {
+                return permission;
+            }
+            state.prompt_answered.clone()
+        };
+        let deadline = Instant::now() + ANSWER;
+        while !answered.load(Relaxed) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
         }
-        state.prompted = true;
-        let granted = state.prompt_granted.clone();
-        // The callback may run before `request` returns: not under the state lock.
-        drop(state);
-        let (tx, rx) = mpsc::channel();
-        if !tcc::request(move |ok| {
-            granted.fetch_or(ok, Relaxed);
-            let _ = tx.send(());
-        }) {
-            return None;
-        }
-        // A worker waiting on the permission polls, and sees the answer on its own.
-        let _ = rx.recv_timeout(ANSWER);
         let mut state = self.shared.lock();
         state.checked = None;
         state.permission()
