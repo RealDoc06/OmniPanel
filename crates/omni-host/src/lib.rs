@@ -111,14 +111,9 @@ impl Host {
         // Sharing never resumes by itself: a later call must not carry an app's
         // sound because of a button pressed before the last quit (or crash).
         config.settings.voice.shared_apps.clear();
-        let http = || {
-            reqwest::Client::builder()
-                .connect_timeout(Duration::from_secs(10))
-                .user_agent(format!("OmniPanel/{}", options.version))
-        };
-        let ai = AiClient::new(http())?;
+        let ai = AiClient::new(http_client(&options.version))?;
         let audio = Arc::new(AudioController::new());
-        let executor = Executor::new(audio.clone(), http().build()?);
+        let executor = Executor::new(audio.clone(), http_client(&options.version).build()?);
         executor.configure(&config.settings);
         let (sliders, slider_rx) = mpsc::unbounded_channel();
         let rt = tokio::runtime::Handle::current();
@@ -769,6 +764,20 @@ fn machine_name() -> String {
     let host = gethostname::gethostname().to_string_lossy().to_string();
     let name = host.split('.').next().unwrap_or_default().trim();
     if name.is_empty() { "OmniPanel".into() } else { name.into() }
+}
+
+/// Makes aws-lc-rs the process-wide TLS provider, so every rustls client (reqwest,
+/// the updater) leads with hybrid post-quantum X25519MLKEM768. Call first in `main`:
+/// tauri-plugin-updater otherwise installs ring, which has no ML-KEM, on its first check.
+pub fn install_tls_provider() {
+    // Err only means a provider is already installed.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
+/// The engine's HTTP client (AI providers, HTTP and Home Assistant actions).
+/// Public so `examples/tls_kex.rs` can check which key exchange it negotiates.
+pub fn http_client(version: &str) -> reqwest::ClientBuilder {
+    reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).user_agent(format!("OmniPanel/{version}"))
 }
 
 pub fn os_name() -> &'static str {

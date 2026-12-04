@@ -18,6 +18,9 @@ tokio.workspace = true
 tracing.workspace = true
 rand.workspace = true
 reqwest.workspace = true
+# reqwest's rustls with aws-lc-rs offers X25519MLKEM768 last, so most servers pick
+# X25519. `prefer-post-quantum` puts it first; Cargo unifies it for every rustls user.
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "prefer-post-quantum"] }
 axum = { version = "0.8", features = ["ws"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 rust-embed = "8"
