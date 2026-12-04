@@ -134,7 +134,8 @@ struct State {
 /// The permission prompt's answer, kept in an `AtomicU8` the TCC callback writes.
 #[repr(u8)]
 enum Answer {
-    None,
+    /// 0, what `State::default()` starts with.
+    None = 0,
     Granted,
     Denied,
 }
