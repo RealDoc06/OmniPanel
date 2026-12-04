@@ -426,6 +426,7 @@ impl Backend for Platform {
             output_note: device_note.clone(),
             per_app_input: works,
             input_note: device_note,
+            permission: None,
         }
     }
 

@@ -170,6 +170,19 @@ pub struct AudioCapabilities {
     pub per_app_input: bool,
     /// Why they cannot, or what such a choice means on this system.
     pub input_note: Option<String>,
+    /// macOS "System Audio Recording", which per-app volume, speakers and sharing app
+    /// sound need. `None` where no such permission exists or it cannot be read.
+    pub permission: Option<AudioPermission>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum AudioPermission {
+    Granted,
+    Denied,
+    /// Never asked: `requestAudioPermission` shows the system prompt.
+    Undetermined,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]

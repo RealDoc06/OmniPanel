@@ -14,8 +14,8 @@ import { cx } from "../../lib/util";
 
 const db = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(0)} dB`;
 
-/** macOS privacy pane for "Screen & System Audio Recording", which capturing an app needs. */
-const AUDIO_PERMISSION_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
+/** macOS privacy pane for "Screen & System Audio Recording", which capturing apps needs. */
+export const AUDIO_PERMISSION_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
 
 const STATE_TONES = { Off: "text-muted", Starting: "text-muted", Sharing: "text-success", "Needs setup": "text-warning", Stopped: "text-danger", "Not supported": "text-muted" };
 

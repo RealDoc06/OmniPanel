@@ -209,6 +209,7 @@ impl Backend for Platform {
             output_note: Some(note.into()),
             per_app_input: false,
             input_note: Some(note.into()),
+            permission: None,
         }
     }
 

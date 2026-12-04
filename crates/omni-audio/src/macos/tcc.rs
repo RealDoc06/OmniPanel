@@ -10,13 +10,8 @@ use std::sync::OnceLock;
 use block2::RcBlock;
 use objc2_core_foundation::CFString;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Permission {
-    Granted,
-    Denied,
-    /// Never asked (the next request shows the system prompt).
-    Undetermined,
-}
+/// Shown to the UI as is (`AudioCapabilities::permission`).
+pub use omni_core::AudioPermission as Permission;
 
 type Preflight = unsafe extern "C" fn(service: *const CFString, options: *const c_void) -> i64;
 type Request = unsafe extern "C" fn(service: *const CFString, options: *const c_void, done: *const c_void);

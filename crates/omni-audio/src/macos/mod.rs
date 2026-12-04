@@ -737,6 +737,7 @@ impl Backend for Platform {
                 output_note: Some(OUTPUT_UNSUPPORTED_HINT.into()),
                 per_app_input: false,
                 input_note: Some(MICROPHONE_HINT.into()),
+                permission: None,
             };
         }
         let device = device::default_device(Endpoint::Output).ok().map(|d| (d, device::name(d)));
@@ -745,15 +746,11 @@ impl Backend for Platform {
             .as_ref()
             .filter(|(d, _)| !state.controls(*d).volume)
             .map(|(_, name)| format!("Master volume is applied in software ({name} has no volume control)."));
-        let (per_app_volume, note) = match state.permission() {
+        let permission = state.permission();
+        let (per_app_volume, note) = match permission {
             Some(Permission::Denied) => (false, Some(format!("Per-app volume and speakers: {PERMISSION_HINT}."))),
-            Some(Permission::Undetermined) => (
-                true,
-                Some(
-                    "macOS asks for System Audio Recording permission the first time a volume or speaker changes."
-                        .into(),
-                ),
-            ),
+            // The UI offers the prompt (`permission`); the first change shows it too.
+            Some(Permission::Undetermined) => (true, None),
             _ => (true, state.error.clone()),
         };
         // Taps listen to the default output only (see the module docs).
@@ -774,7 +771,34 @@ impl Backend for Platform {
             output_note,
             per_app_input: false,
             input_note: Some(MICROPHONE_HINT.into()),
+            permission,
         }
+    }
+
+    fn request_permission(&self) -> Option<Permission> {
+        /// Long enough to read the prompt; the UI waits this long at most.
+        const ANSWER: Duration = Duration::from_secs(120);
+        let mut state = self.shared.lock();
+        let permission = state.permission();
+        if permission != Some(Permission::Undetermined) {
+            return permission;
+        }
+        state.prompted = true;
+        let granted = state.prompt_granted.clone();
+        // The callback may run before `request` returns: not under the state lock.
+        drop(state);
+        let (tx, rx) = mpsc::channel();
+        if !tcc::request(move |ok| {
+            granted.fetch_or(ok, Relaxed);
+            let _ = tx.send(());
+        }) {
+            return None;
+        }
+        // A worker waiting on the permission polls, and sees the answer on its own.
+        let _ = rx.recv_timeout(ANSWER);
+        let mut state = self.shared.lock();
+        state.checked = None;
+        state.permission()
     }
 
     fn endpoint(&self, endpoint: Endpoint) -> Result<VolumeState> {

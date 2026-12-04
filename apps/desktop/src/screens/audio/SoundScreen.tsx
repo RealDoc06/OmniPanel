@@ -1,7 +1,7 @@
 // Sound screen: the mixer (computer sound, microphone, per-app volume and devices),
 // sharing app sound into the microphone (`sound-share`) and the voice changer section
 // (`sound-voice` anchor).
-import type { AppAudio, AppRoute, AudioDirection, MixerState, VolumeState, VolumeTarget } from "@omni/protocol";
+import type { AppAudio, AppRoute, AudioDirection, AudioPermission, MixerState, VolumeState, VolumeTarget } from "@omni/protocol";
 import { useRef, useState, type ReactNode } from "react";
 import { DeviceSelect } from "../../components/DeviceSelect";
 import { I } from "../../components/Icon";
@@ -10,14 +10,11 @@ import { recordsOnly } from "../../lib/actions";
 import type { IconName } from "../../lib/icons";
 import { api } from "../../lib/backend";
 import { usePolling, useThrottled } from "../../lib/hooks";
-import { run, useAnchor, useIsMac } from "../../lib/store";
+import { run, useAnchor } from "../../lib/store";
 import { toastError } from "../../lib/toast";
 import { cx, errorMessage } from "../../lib/util";
-import { ShareAppsSection } from "./ShareApps";
+import { AUDIO_PERMISSION_PANE, ShareAppsSection } from "./ShareApps";
 import { VoiceChangerSection } from "./VoiceChanger";
-
-/** macOS privacy pane for "Screen & System Audio Recording", which per-app volume needs. */
-const AUDIO_PERMISSION_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
 
 export function SoundScreen() {
   useAnchor("sound");
@@ -69,7 +66,6 @@ function Mixer() {
   const touchedAt = useRef(0);
   /** Device changes still on their way: a move can take seconds, and polls stay out meanwhile. */
   const moving = useRef(0);
-  const mac = useIsMac();
   const capabilities = mixer?.capabilities;
   // A direction has its column when this computer can change it, and also while an
   // app is still kept on a device there, so that it can be let go.
@@ -77,10 +73,10 @@ function Mixer() {
     ? DIRECTIONS.filter(({ direction }) => mixer.capabilities[CAPABILITY[direction]] || mixer.apps.some((a) => a[direction]?.type === "device"))
     : [];
   const columns = COLUMNS[shown.length] ?? COLUMNS[0];
-  const note = capabilities?.note ?? (capabilities && !capabilities.perAppVolume ? "App volume controls are unavailable." : null);
-  // Match omni-audio's macOS PERMISSION_HINT, not unsupported-OS or tap failures.
-  const needsPermission = mac && capabilities?.perAppVolume === false &&
-    capabilities.note?.startsWith("Per-app volume and speakers: allow OmniPanel under System Settings > Privacy & Security > Screen & System Audio Recording");
+  // A denied permission is explained by its own notice instead.
+  const note = capabilities?.permission === "denied"
+    ? null
+    : capabilities?.note ?? (capabilities && !capabilities.perAppVolume ? "App volume controls are unavailable." : null);
   // Why a speaker or microphone cannot be chosen here (once, and not what the notice
   // above already says), or when a microphone select shows up.
   const deviceNotes = capabilities
@@ -176,14 +172,10 @@ function Mixer() {
           {mixer.master && row({ type: "master" }, "Computer sound", "volume-2", mixer.master)}
           {mixer.mic && row({ type: "mic" }, "Microphone", "mic", mixer.mic)}
           <div className="my-2 border-t border-line" />
+          {capabilities?.permission && <PermissionNotice permission={capabilities.permission} onAnswer={(permission) => setMixer((m) => m && { ...m, capabilities: { ...m.capabilities, permission } })} />}
           {note && (
-            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="mb-2">
               <Notice tone="warn">{note}</Notice>
-              {needsPermission && (
-                <Button size="sm" onClick={() => void run(api.runAction({ type: "open", target: AUDIO_PERMISSION_PANE }))}>
-                  Open System Settings
-                </Button>
-              )}
             </div>
           )}
           {mixer.apps.length === 0 ? (
@@ -199,6 +191,47 @@ function Mixer() {
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * macOS "System Audio Recording", which app volumes, speakers and sharing app sound
+ * need: Allow shows the system prompt; once denied, only System Settings can change it.
+ * `onAnswer` gets the permission after the prompt, before the next mixer poll.
+ */
+function PermissionNotice({ permission, onAnswer }: { permission: AudioPermission; onAnswer: (permission: AudioPermission) => void }) {
+  const [asking, setAsking] = useState(false);
+  if (permission === "granted") return null;
+
+  const allow = async () => {
+    setAsking(true);
+    try {
+      const answer = await api.requestAudioPermission();
+      if (answer) onAnswer(answer);
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Notice tone="warn">
+        {permission === "undetermined"
+          ? "Allow System Audio Recording to change app volumes and speakers, and to share app sound."
+          : "System Audio Recording is off for OmniPanel. Turn it on under System Audio Recording Only to change app volumes and speakers, and to share app sound."}
+      </Notice>
+      {permission === "undetermined" ? (
+        <Button size="sm" variant="primary" disabled={asking} onClick={() => void allow()}>
+          {asking ? "Answer the macOS prompt" : "Allow"}
+        </Button>
+      ) : (
+        <Button size="sm" variant="primary" icon="external-link" onClick={() => void run(api.runAction({ type: "open", target: AUDIO_PERMISSION_PANE }))}>
+          Open System Settings
+        </Button>
+      )}
+    </div>
   );
 }
 

@@ -27,10 +27,10 @@ use omni_actions::Executor;
 use omni_ai::AiClient;
 use omni_audio::AudioController;
 use omni_core::{
-    Action, ActionOutcome, AiContext, AppInfo, AppState, AudioCapabilities, AudioDevices, Config, ControlKind,
-    DeckSettings, GenerateRequest, GeneratedControl, HaEntity, HostEvent, InstalledApp, LogEntry, LogLevel, MixerState,
-    NavTarget, ObsInventory, PairingInfo, Profile, RuntimeState, ServerStatus, Settings, SettingsPatch, Theme,
-    VoiceLevels, VoiceOp, VoicePreset, VolumeOp, VolumeTarget, defaults, new_id, now_ms, store,
+    Action, ActionOutcome, AiContext, AppInfo, AppState, AudioCapabilities, AudioDevices, AudioPermission, Config,
+    ControlKind, DeckSettings, GenerateRequest, GeneratedControl, HaEntity, HostEvent, InstalledApp, LogEntry,
+    LogLevel, MixerState, NavTarget, ObsInventory, PairingInfo, Profile, RuntimeState, ServerStatus, Settings,
+    SettingsPatch, Theme, VoiceLevels, VoiceOp, VoicePreset, VolumeOp, VolumeTarget, defaults, new_id, now_ms, store,
 };
 use omni_voice::VoiceEngine;
 use tokio::sync::{Notify, broadcast, mpsc};
@@ -460,6 +460,12 @@ impl Host {
     pub async fn mixer(&self) -> MixerState {
         let audio = self.audio.clone();
         tokio::task::spawn_blocking(move || audio.mixer()).await.unwrap_or_default()
+    }
+
+    /// Waits while the system prompt is up.
+    pub async fn request_audio_permission(&self) -> Option<AudioPermission> {
+        let audio = self.audio.clone();
+        tokio::task::spawn_blocking(move || audio.request_permission()).await.ok().flatten()
     }
 
     pub async fn set_volume(&self, target: VolumeTarget, value: f32) -> Result<()> {

@@ -30,6 +30,8 @@ export interface AppStore extends AppState {
   screen: Screen;
   /** Section to scroll to after navigating: the element with id `${screen}-${anchor}` (e.g. "ai" in Settings). */
   anchor: string | null;
+  /** Counts `navigate` calls, so asking for the same anchor again scrolls again. */
+  navigations: number;
   logs: LogEntry[];
   /** Warnings and errors logged since the Activity log was last open. */
   unreadErrors: number;
@@ -45,6 +47,7 @@ export const useApp = create<AppStore>()(() => ({
   ...initial,
   screen: initial.config.devices.length > 0 ? "profiles" : "decks",
   anchor: null,
+  navigations: 0,
   logs: initial.logs,
   unreadErrors: initial.logs.filter((entry) => entry.level !== "info").length,
   lastPaired: null,
@@ -201,7 +204,7 @@ export function unpairDevice(id: string) {
 }
 
 export function navigate(screen: Screen, anchor: string | null = null) {
-  useApp.setState((s) => ({ screen, anchor, unreadErrors: screen === "log" ? 0 : s.unreadErrors }));
+  useApp.setState((s) => ({ screen, anchor, navigations: s.navigations + 1, unreadErrors: screen === "log" ? 0 : s.unreadErrors }));
 }
 
 /**
@@ -211,6 +214,7 @@ export function navigate(screen: Screen, anchor: string | null = null) {
  */
 export function useAnchor(screen: Screen) {
   const anchor = useApp((s) => s.anchor);
+  const navigations = useApp((s) => s.navigations);
   useEffect(() => {
     const el = anchor ? document.getElementById(`${screen}-${anchor}`) : null;
     if (!el?.parentElement) return;
@@ -224,7 +228,7 @@ export function useAnchor(screen: Screen) {
       clearTimeout(stop);
       observer.disconnect();
     };
-  }, [screen, anchor]);
+  }, [screen, anchor, navigations]);
 }
 
 export const clearLogs = () => useApp.setState({ logs: [], unreadErrors: 0 });

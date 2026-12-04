@@ -7,6 +7,7 @@ import type {
   AppRoute,
   AppState,
   AudioDeviceInfo,
+  AudioPermission,
   Config,
   Control,
   DeckSettings,
@@ -316,6 +317,8 @@ const NO_WINDOWS_DEVICES = "Choosing a device per app is not available on Window
 const DEFAULT_FOLLOWS = "An app sent to the default device follows the default from then on.";
 
 const os = /mac/i.test(navigator.platform) ? "macos" : /win/i.test(navigator.platform) ? "windows" : "linux";
+/** macOS System Audio Recording; `requestAudioPermission` grants it. */
+let audioPermission: AudioPermission | null = os === "macos" ? "undetermined" : null;
 
 function runtime(): RuntimeState {
   const { settings } = config;
@@ -369,7 +372,7 @@ function runtime(): RuntimeState {
     },
     audio: {
       perAppVolume: true,
-      note: os === "macos" ? "Per-app volume needs System Settings > Privacy & Security > Screen & System Audio Recording." : null,
+      note: os === "macos" ? "App volumes and speakers only affect audio played on MacBook Pro Speakers." : null,
       // As the real backends: Linux moves both, macOS only what an app plays, Windows neither yet.
       perAppOutput: os !== "windows",
       outputNote: os === "windows" ? NO_WINDOWS_DEVICES : os === "linux" ? DEFAULT_FOLLOWS : null,
@@ -378,6 +381,7 @@ function runtime(): RuntimeState {
         os === "macos" ? "macOS has no way to change another app's microphone. Pick it in the app's own settings."
         : os === "windows" ? NO_WINDOWS_DEVICES
         : DEFAULT_FOLLOWS,
+      permission: audioPermission,
     },
   };
 }
@@ -713,6 +717,10 @@ const api: Api = {
       .map((a) => ({ ...a, playing: a.playing && !a.muted, output: audio.perAppOutput ? a.output : null, input: audio.perAppInput ? a.input : null }));
     const devices = { outputs: audio.perAppOutput ? audioDevices.outputs : [], inputs: audio.perAppInput ? audioDevices.inputs : [] };
     return reply({ master: mixer.master, mic: mixer.mic, apps, capabilities: audio, devices });
+  },
+  requestAudioPermission: async () => {
+    if (audioPermission === "undetermined") audioPermission = "granted";
+    return reply(audioPermission, 1500);
   },
   setVolume: async (target, value) => {
     const state = volumeOf(target);
