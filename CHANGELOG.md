@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.4
+
+- macOS: the Sound screen asks for the System Audio Recording permission with an **Allow** button, and links to System
+  Settings if it was denied.
+- The **Set up** link in Share app sound (and other links to a section) scrolls every time it is clicked.
+- The macOS DMG is notarized and stapled too, not just the app inside it.
+
 ## 0.1.0-alpha.3
 
 - The macOS app is signed with a Developer ID and notarized by Apple, so it opens without a Gatekeeper warning.
