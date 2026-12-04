@@ -111,9 +111,11 @@ impl Host {
         // Sharing never resumes by itself: a later call must not carry an app's
         // sound because of a button pressed before the last quit (or crash).
         config.settings.voice.shared_apps.clear();
-        let ai = AiClient::new(http_client(&options.version))?;
+        // On Linux, rustls finds no CA certificates when SSL_CERT_FILE / SSL_CERT_DIR point at nothing.
+        const HTTP_CLIENT: &str = "building the HTTPS client (on Linux, check SSL_CERT_FILE and SSL_CERT_DIR)";
+        let ai = AiClient::new(http_client(&options.version)).context(HTTP_CLIENT)?;
         let audio = Arc::new(AudioController::new());
-        let executor = Executor::new(audio.clone(), http_client(&options.version).build()?);
+        let executor = Executor::new(audio.clone(), http_client(&options.version).build().context(HTTP_CLIENT)?);
         executor.configure(&config.settings);
         let (sliders, slider_rx) = mpsc::unbounded_channel();
         let rt = tokio::runtime::Handle::current();
