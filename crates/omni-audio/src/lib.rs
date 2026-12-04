@@ -12,8 +12,8 @@
 //! All methods are blocking but fast; call them from `spawn_blocking` in async code.
 
 pub use omni_core::{
-    AppAudio, AppLevel, AppRoute, AudioCapabilities, AudioDeviceInfo, AudioDevices, AudioDirection, MixerState,
-    VolumeState,
+    AppAudio, AppLevel, AppRoute, AudioCapabilities, AudioDeviceInfo, AudioDevices, AudioDirection, AudioPermission,
+    MixerState, VolumeState,
 };
 
 #[cfg(target_os = "macos")]
@@ -86,6 +86,11 @@ pub(crate) trait Backend: Send + Sync + Sized {
     fn devices(&self) -> Result<AudioDevices> {
         Ok(AudioDevices::default())
     }
+    /// Shows the system prompt for the permission in `capabilities().permission` when
+    /// it was never asked, waits for the answer and returns the permission then.
+    fn request_permission(&self) -> Option<AudioPermission> {
+        None
+    }
     /// Sends what the app plays to an output device, or gives it a microphone.
     /// `device` matches like [`find_device`]; `None` is the system default. Takes the
     /// app query instead of a found app: a platform that cannot do this says so
@@ -112,6 +117,11 @@ impl AudioController {
 
     pub fn capabilities(&self) -> AudioCapabilities {
         self.platform.capabilities()
+    }
+
+    /// See `Backend::request_permission`. Blocks until the user answers (or a timeout).
+    pub fn request_permission(&self) -> Option<AudioPermission> {
+        self.platform.request_permission()
     }
 
     pub fn master(&self) -> Result<VolumeState> {

@@ -35,6 +35,7 @@ impl Host {
             R::InstalledApps => json(self.installed_apps().await),
             R::ImportImage { path } => json(self.import_image(path).await?),
             R::GetMixer => json(self.mixer().await),
+            R::RequestAudioPermission => json(self.request_audio_permission().await),
             R::SetVolume { target, value } => json(self.set_volume(target, value).await?),
             R::SetMuted { target, muted } => json(self.set_muted(target, muted).await?),
             R::VoiceDevices => json(self.voice_devices().await?),

@@ -37,7 +37,7 @@ mod testing;
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::ptr::NonNull;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU8, Ordering::Acquire, Ordering::Release};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
@@ -123,12 +123,21 @@ struct State {
     /// The last pass left wanted taps missing (a build failed or waits out its backoff,
     /// the system could not be read, permission is not granted): the worker polls.
     retry: bool,
-    /// The permission prompt was shown (once per run), and its answer.
+    /// The permission prompt was shown (once per run), and its answer (`Answer`).
     prompted: bool,
-    prompt_granted: Arc<AtomicBool>,
+    prompt_answer: Arc<AtomicU8>,
     /// Granted is final for the run; other answers are re-checked after `PERMISSION_TTL`.
     granted: bool,
     checked: Option<(Instant, Option<Permission>)>,
+}
+
+/// The permission prompt's answer, kept in an `AtomicU8` the TCC callback writes.
+#[repr(u8)]
+enum Answer {
+    /// 0, what `State::default()` starts with.
+    None = 0,
+    Granted,
+    Denied,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -302,18 +311,24 @@ impl State {
 
     /// Current permission; `None` when it cannot be queried.
     fn permission(&mut self) -> Option<Permission> {
-        if self.granted || self.prompt_granted.load(Relaxed) {
+        let answer = self.prompt_answer.load(Acquire);
+        if self.granted || answer == Answer::Granted as u8 {
             self.granted = true;
             return Some(Permission::Granted);
         }
-        if let Some((at, status)) = self.checked
-            && at.elapsed() < PERMISSION_TTL
-        {
-            return status;
+        let status = match self.checked {
+            Some((at, status)) if at.elapsed() < PERMISSION_TTL => status,
+            _ => {
+                let status = tcc::status();
+                self.granted = status == Some(Permission::Granted);
+                self.checked = Some((Instant::now(), status));
+                status
+            }
+        };
+        // The status can lag behind the prompt's answer.
+        if status == Some(Permission::Undetermined) && answer == Answer::Denied as u8 {
+            return Some(Permission::Denied);
         }
-        let status = tcc::status();
-        self.granted = status == Some(Permission::Granted);
-        self.checked = Some((Instant::now(), status));
         status
     }
 
@@ -680,12 +695,13 @@ impl Platform {
             Some(Permission::Granted) | None => Ok(()),
             Some(Permission::Denied) => Err(AudioError::Permission(PERMISSION_HINT.into())),
             Some(Permission::Undetermined) => {
-                if !std::mem::replace(&mut state.prompted, true) {
+                if !state.prompted {
                     let wake = self.worker()?;
-                    let granted = state.prompt_granted.clone();
+                    state.prompted = true;
+                    let answer = state.prompt_answer.clone();
                     // The callback must not take the state lock: it may run before `request` returns.
                     tcc::request(move |ok| {
-                        granted.fetch_or(ok, Relaxed);
+                        answer.store(if ok { Answer::Granted } else { Answer::Denied } as u8, Release);
                         let _ = wake.send(Msg::Wake);
                     });
                 }
@@ -737,6 +753,7 @@ impl Backend for Platform {
                 output_note: Some(OUTPUT_UNSUPPORTED_HINT.into()),
                 per_app_input: false,
                 input_note: Some(MICROPHONE_HINT.into()),
+                permission: None,
             };
         }
         let device = device::default_device(Endpoint::Output).ok().map(|d| (d, device::name(d)));
@@ -745,15 +762,11 @@ impl Backend for Platform {
             .as_ref()
             .filter(|(d, _)| !state.controls(*d).volume)
             .map(|(_, name)| format!("Master volume is applied in software ({name} has no volume control)."));
-        let (per_app_volume, note) = match state.permission() {
+        let permission = state.permission();
+        let (per_app_volume, note) = match permission {
             Some(Permission::Denied) => (false, Some(format!("Per-app volume and speakers: {PERMISSION_HINT}."))),
-            Some(Permission::Undetermined) => (
-                true,
-                Some(
-                    "macOS asks for System Audio Recording permission the first time a volume or speaker changes."
-                        .into(),
-                ),
-            ),
+            // The UI offers the prompt (`permission`); the first change shows it too.
+            Some(Permission::Undetermined) => (true, None),
             _ => (true, state.error.clone()),
         };
         // Taps listen to the default output only (see the module docs).
@@ -774,7 +787,35 @@ impl Backend for Platform {
             output_note,
             per_app_input: false,
             input_note: Some(MICROPHONE_HINT.into()),
+            permission,
         }
+    }
+
+    fn request_permission(&self) -> Option<Permission> {
+        /// Long enough to read the prompt; the UI waits this long at most.
+        const ANSWER: Duration = Duration::from_secs(120);
+        let answer = {
+            let mut state = self.shared.lock();
+            let permission = state.permission();
+            if permission != Some(Permission::Undetermined) {
+                return permission;
+            }
+            // Shows the prompt unless a volume change already did, as that change would:
+            // its answer wakes the worker, which applies what was set meanwhile.
+            if let Err(e) = self.permit(&mut state)
+                && !matches!(e, AudioError::Permission(_))
+            {
+                return permission;
+            }
+            state.prompt_answer.clone()
+        };
+        let deadline = Instant::now() + ANSWER;
+        while answer.load(Acquire) == Answer::None as u8 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let mut state = self.shared.lock();
+        state.checked = None;
+        state.permission()
     }
 
     fn endpoint(&self, endpoint: Endpoint) -> Result<VolumeState> {

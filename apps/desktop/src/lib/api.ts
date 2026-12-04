@@ -9,6 +9,7 @@ import type {
   ActionOutcome,
   AppState,
   AudioDevices,
+  AudioPermission,
   DeckSettings,
   GenerateRequest,
   GeneratedControl,
@@ -62,6 +63,7 @@ export const makeApi = (send: Send, quit: () => Promise<void>) => {
 
     // Audio mixer
     getMixer: () => call<MixerState>({ cmd: "getMixer" }),
+    requestAudioPermission: () => call<AudioPermission | null>({ cmd: "requestAudioPermission" }),
     setVolume: (target: VolumeTarget, value: number) => call<void>({ cmd: "setVolume", args: { target, value } }),
     setMuted: (target: VolumeTarget, muted: boolean) => call<void>({ cmd: "setMuted", args: { target, muted } }),
 

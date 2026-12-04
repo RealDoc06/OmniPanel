@@ -89,6 +89,9 @@ pub enum HostRequest {
         path: PathBuf,
     },
     GetMixer,
+    /// Shows the macOS System Audio Recording prompt when it was never answered and
+    /// returns the permission after (`AudioCapabilities::permission`).
+    RequestAudioPermission,
     SetVolume {
         target: VolumeTarget,
         value: f32,
