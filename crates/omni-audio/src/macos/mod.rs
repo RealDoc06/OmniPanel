@@ -37,7 +37,7 @@ mod testing;
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::ptr::NonNull;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU8, Ordering::Acquire, Ordering::Release};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
@@ -123,13 +123,20 @@ struct State {
     /// The last pass left wanted taps missing (a build failed or waits out its backoff,
     /// the system could not be read, permission is not granted): the worker polls.
     retry: bool,
-    /// The permission prompt was shown (once per run), whether it was answered, and the answer.
+    /// The permission prompt was shown (once per run), and its answer (`Answer`).
     prompted: bool,
-    prompt_answered: Arc<AtomicBool>,
-    prompt_granted: Arc<AtomicBool>,
+    prompt_answer: Arc<AtomicU8>,
     /// Granted is final for the run; other answers are re-checked after `PERMISSION_TTL`.
     granted: bool,
     checked: Option<(Instant, Option<Permission>)>,
+}
+
+/// The permission prompt's answer, kept in an `AtomicU8` the TCC callback writes.
+#[repr(u8)]
+enum Answer {
+    None,
+    Granted,
+    Denied,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -303,22 +310,24 @@ impl State {
 
     /// Current permission; `None` when it cannot be queried.
     fn permission(&mut self) -> Option<Permission> {
-        if self.granted || self.prompt_granted.load(Relaxed) {
+        let answer = self.prompt_answer.load(Acquire);
+        if self.granted || answer == Answer::Granted as u8 {
             self.granted = true;
             return Some(Permission::Granted);
         }
-        if let Some((at, status)) = self.checked
-            && at.elapsed() < PERMISSION_TTL
-        {
-            return status;
-        }
-        let mut status = tcc::status();
+        let status = match self.checked {
+            Some((at, status)) if at.elapsed() < PERMISSION_TTL => status,
+            _ => {
+                let status = tcc::status();
+                self.granted = status == Some(Permission::Granted);
+                self.checked = Some((Instant::now(), status));
+                status
+            }
+        };
         // The status can lag behind the prompt's answer.
-        if status == Some(Permission::Undetermined) && self.prompt_answered.load(Relaxed) {
-            status = Some(Permission::Denied);
+        if status == Some(Permission::Undetermined) && answer == Answer::Denied as u8 {
+            return Some(Permission::Denied);
         }
-        self.granted = status == Some(Permission::Granted);
-        self.checked = Some((Instant::now(), status));
         status
     }
 
@@ -685,13 +694,13 @@ impl Platform {
             Some(Permission::Granted) | None => Ok(()),
             Some(Permission::Denied) => Err(AudioError::Permission(PERMISSION_HINT.into())),
             Some(Permission::Undetermined) => {
-                if !std::mem::replace(&mut state.prompted, true) {
+                if !state.prompted {
                     let wake = self.worker()?;
-                    let (answered, granted) = (state.prompt_answered.clone(), state.prompt_granted.clone());
+                    state.prompted = true;
+                    let answer = state.prompt_answer.clone();
                     // The callback must not take the state lock: it may run before `request` returns.
                     tcc::request(move |ok| {
-                        granted.fetch_or(ok, Relaxed);
-                        answered.store(true, Relaxed);
+                        answer.store(if ok { Answer::Granted } else { Answer::Denied } as u8, Release);
                         let _ = wake.send(Msg::Wake);
                     });
                 }
@@ -784,7 +793,7 @@ impl Backend for Platform {
     fn request_permission(&self) -> Option<Permission> {
         /// Long enough to read the prompt; the UI waits this long at most.
         const ANSWER: Duration = Duration::from_secs(120);
-        let answered = {
+        let answer = {
             let mut state = self.shared.lock();
             let permission = state.permission();
             if permission != Some(Permission::Undetermined) {
@@ -797,10 +806,10 @@ impl Backend for Platform {
             {
                 return permission;
             }
-            state.prompt_answered.clone()
+            state.prompt_answer.clone()
         };
         let deadline = Instant::now() + ANSWER;
-        while !answered.load(Relaxed) && Instant::now() < deadline {
+        while answer.load(Acquire) == Answer::None as u8 && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(100));
         }
         let mut state = self.shared.lock();
