@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.5
+
+- Every HTTPS request (AI providers, HTTP and Home Assistant actions, update checks) uses post-quantum key exchange
+  (X25519MLKEM768) over TLS 1.3, the same on every OS.
+- Linux: if `SSL_CERT_FILE` or `SSL_CERT_DIR` is set, it replaces the system certificates instead of adding to them.
+
 ## 0.1.0-alpha.4
 
 - macOS: the Sound screen asks for the System Audio Recording permission with an **Allow** button, and links to System
