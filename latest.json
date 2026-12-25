@@ -1,0 +1,71 @@
+{
+  "version": "0.1.0-alpha.6",
+  "notes": "See CHANGELOG.md. The macOS build is signed and notarized. Windows and Linux builds are unsigned; the README explains how to run them.",
+  "pub_date": "2026-12-25T04:41:32.240Z",
+  "platforms": {
+    "linux-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRmJHM0xWYldVWWlqcmZpY1YyNDFVRTlpQVJlaEZYekZlc0JmRWNRTlRocWRNSis4SkY2ZDR6V2w2Y09COHdSbzJjdkRweFdyZU5GSDM1NGxVM3lYZGdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTcyOTg1CWZpbGU6T21uaVBhbmVsXzAuMS4wLWFscGhhLjZfYWFyY2g2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuMS4wLWFscGhhLjYKS2NKOHgzTGx6OWxxOG1uZjBKOHdvdjFrNENZdWRRVnpseFdOMStsNUdua0FPcXBXc3ZWS3AwakJLSy9Gc3QxdnBwSzJySDFZZEs0ekd1TExuZjg4QlE9PQo=",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_aarch64.AppImage"
+    },
+    "linux-aarch64-appimage": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRmJHM0xWYldVWWlqcmZpY1YyNDFVRTlpQVJlaEZYekZlc0JmRWNRTlRocWRNSis4SkY2ZDR6V2w2Y09COHdSbzJjdkRweFdyZU5GSDM1NGxVM3lYZGdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTcyOTg1CWZpbGU6T21uaVBhbmVsXzAuMS4wLWFscGhhLjZfYWFyY2g2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuMS4wLWFscGhhLjYKS2NKOHgzTGx6OWxxOG1uZjBKOHdvdjFrNENZdWRRVnpseFdOMStsNUdua0FPcXBXc3ZWS3AwakJLSy9Gc3QxdnBwSzJySDFZZEs0ekd1TExuZjg4QlE9PQo=",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_aarch64.AppImage"
+    },
+    "linux-aarch64-deb": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRmRkbFdBMFpLQzZFVnlnRlVWRVNFcmZaemR2OUllUnFxZnNJVkxvR3RCeGNOTGJNQ2lxVmlGS0ZlVDhtOTR1eHQzY2dra2N2cllzWDlYQm4yVEMvSmdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTcyOTg1CWZpbGU6T21uaVBhbmVsXzAuMS4wLWFscGhhLjZfYXJtNjQuZGViCXZlcnNpb246MC4xLjAtYWxwaGEuNgpKRkMwZDJoazlUQXlDNWt1dmhqNWNRNkV2dFNiNm1jNlNycTN1Z29tdCtvU1Q3NzVRdXkrc01SSUxYRkd5VGFYYkhHQmNvUWFnTWwzT1dzOGk0L2ZEQT09Cg==",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_arm64.deb"
+    },
+    "linux-aarch64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRlhhTFp6a1hSWDQ4aGNxMTJwTTRQd3RGVE0xMjBLVjdpVEhibW81aDZUS3dSbW1Pa28xblNyZnVOaWhKV29YVUFGQUhyZ1cxeW1wT1l2bWR1bzE5NEFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTcyOTg1CWZpbGU6T21uaVBhbmVsLTAuMS4wLWFscGhhLjYtMS5hYXJjaDY0LnJwbQl2ZXJzaW9uOjAuMS4wLWFscGhhLjYKUWc1MFJjOWFxM2g3a053dGkzL2lqVCtyNFdTUGJCWWM1eGtQLzNxbHdMRVNLSjQxdlVPREU0V2dHcXYra2VJTGNnUGdyUUR6UjVEOThTS1J5RGNpQUE9PQo=",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel-0.1.0-alpha.6-1.aarch64.rpm"
+    },
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRlRmaFRaUFRlRFZ1T3lFaFB3LyszS2pMclBjcjlkV2FRbXVwMHY5ZWVLSEx0T3F6TngxZElJMjliOGZ0d3VzeTFOZWZzaC9WZzMrclJ5aUsyUFY2VWdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczMDMwCWZpbGU6T21uaVBhbmVsXzAuMS4wLWFscGhhLjZfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjEuMC1hbHBoYS42ClQvNnRvNy9qbys5dWRnQW1HeTlEWkV4c2UySmJxTGg2Mk1zVkFNM3BndzFEcWZLQk5LemxWUHVUUnBIMXBCc005Z1ROUWJOWnJXTExLSGN2YTB3SUJRPT0K",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_amd64.AppImage"
+    },
+    "linux-x86_64-appimage": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRlRmaFRaUFRlRFZ1T3lFaFB3LyszS2pMclBjcjlkV2FRbXVwMHY5ZWVLSEx0T3F6TngxZElJMjliOGZ0d3VzeTFOZWZzaC9WZzMrclJ5aUsyUFY2VWdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczMDMwCWZpbGU6T21uaVBhbmVsXzAuMS4wLWFscGhhLjZfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjEuMC1hbHBoYS42ClQvNnRvNy9qbys5dWRnQW1HeTlEWkV4c2UySmJxTGg2Mk1zVkFNM3BndzFEcWZLQk5LemxWUHVUUnBIMXBCc005Z1ROUWJOWnJXTExLSGN2YTB3SUJRPT0K",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_amd64.AppImage"
+    },
+    "linux-x86_64-deb": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRlVhQm5NNm5vN3hkS2xRNGdaZ1ZaOFE4YlY4K29kNG5obW4rV2wwOGtxMTVneGtUY1ZWdm5OVUVBa1pJeHU5SlExTWs3M0pKcTZZZnN6SXBiWjZvdFFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczMDMwCWZpbGU6T21uaVBhbmVsXzAuMS4wLWFscGhhLjZfYW1kNjQuZGViCXZlcnNpb246MC4xLjAtYWxwaGEuNgo0aUtvbW1yWC9wT1hINWUrWkNiaUhHYXNjOGI4VGtCY0hPcmc4dVZPV3l5R3YvNnRSblpzVUFoZFk0UnZ0U1N4ODFVamd0dzJIS0MxZEpXUnNQVUdEUT09Cg==",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_amd64.deb"
+    },
+    "linux-x86_64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRlFnSGRvWkJmYUJVV3hncGNpeGNiZWhaZTQrMWFIQmFWZ2VpZElkS3FSMm5OekFSajNZS3ZiTGJxWVVOcXNlOFlsWEEwMGdIMU5HTUV4U2NvOTNDYkFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczMDMwCWZpbGU6T21uaVBhbmVsLTAuMS4wLWFscGhhLjYtMS54ODZfNjQucnBtCXZlcnNpb246MC4xLjAtYWxwaGEuNgpocWJKdXdPQmx5Z21UcGFtbWJjWHpZQW5STS82cS9mQ0NKUW95M0RwUU9rM1ZwS2Z4c3Y0dEh5S3RHUkovRmRGM1FSM2VIc1lvSWlPVS9CTGhGb1dCQT09Cg==",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel-0.1.0-alpha.6-1.x86_64.rpm"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRlVYT1NJY3RtVjN4bTBwTlBSUHE1SytMdFNHMnEyRWplVkp4Wlo2Ym43d0JNVDhTN1JkYXdMR1EwUVVPYVBDSFNlZVM0QUhIR1Zha1ZMVFNnUjl0WEFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczMjEwCWZpbGU6T21uaVBhbmVsXzAuMS4wLWFscGhhLjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4wLWFscGhhLjYKL3dVY0E3R1JrNSt2N0w4UFBXVG5PcW4rRXA5QnFHRStGWVlnbUhwMHRQdnNlR1NGeHcrUnlhMUNiNGxhTzRQREE2VDJ6ZWZadjltd2FLU0tuZjYyQXc9PQo=",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_x64-setup.exe"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRlVYT1NJY3RtVjN4bTBwTlBSUHE1SytMdFNHMnEyRWplVkp4Wlo2Ym43d0JNVDhTN1JkYXdMR1EwUVVPYVBDSFNlZVM0QUhIR1Zha1ZMVFNnUjl0WEFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczMjEwCWZpbGU6T21uaVBhbmVsXzAuMS4wLWFscGhhLjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4wLWFscGhhLjYKL3dVY0E3R1JrNSt2N0w4UFBXVG5PcW4rRXA5QnFHRStGWVlnbUhwMHRQdnNlR1NGeHcrUnlhMUNiNGxhTzRQREE2VDJ6ZWZadjltd2FLU0tuZjYyQXc9PQo=",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_x64-setup.exe"
+    },
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRmZIdHlUN2lKeEhFaHYyZEFTbjQvWEpnbENheFdHZmRzZDBjWkszMkptZzVXakdmZnMvMVlxUkZBT2FxSG0yUiswSVFCdjk4Rk9YNzIvaDhJOGdGQ1FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczNjg3CWZpbGU6T21uaVBhbmVsLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMC1hbHBoYS42CmRuNTViS3VoQkExeDVhMG90MjJHd3hrNVFEcm5KM1BoQVJTNnlhUnZpbC9RUnE2aUxqR3g0eDV4Y2NZRU5qYmhXb2drRnNCNXVCanVscjZ4VnNYSEJRPT0K",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_universal.app.tar.gz"
+    },
+    "darwin-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRmZIdHlUN2lKeEhFaHYyZEFTbjQvWEpnbENheFdHZmRzZDBjWkszMkptZzVXakdmZnMvMVlxUkZBT2FxSG0yUiswSVFCdjk4Rk9YNzIvaDhJOGdGQ1FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczNjg3CWZpbGU6T21uaVBhbmVsLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMC1hbHBoYS42CmRuNTViS3VoQkExeDVhMG90MjJHd3hrNVFEcm5KM1BoQVJTNnlhUnZpbC9RUnE2aUxqR3g0eDV4Y2NZRU5qYmhXb2drRnNCNXVCanVscjZ4VnNYSEJRPT0K",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_universal.app.tar.gz"
+    },
+    "darwin-universal": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRmZIdHlUN2lKeEhFaHYyZEFTbjQvWEpnbENheFdHZmRzZDBjWkszMkptZzVXakdmZnMvMVlxUkZBT2FxSG0yUiswSVFCdjk4Rk9YNzIvaDhJOGdGQ1FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczNjg3CWZpbGU6T21uaVBhbmVsLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMC1hbHBoYS42CmRuNTViS3VoQkExeDVhMG90MjJHd3hrNVFEcm5KM1BoQVJTNnlhUnZpbC9RUnE2aUxqR3g0eDV4Y2NZRU5qYmhXb2drRnNCNXVCanVscjZ4VnNYSEJRPT0K",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_universal.app.tar.gz"
+    },
+    "darwin-aarch64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRmZIdHlUN2lKeEhFaHYyZEFTbjQvWEpnbENheFdHZmRzZDBjWkszMkptZzVXakdmZnMvMVlxUkZBT2FxSG0yUiswSVFCdjk4Rk9YNzIvaDhJOGdGQ1FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczNjg3CWZpbGU6T21uaVBhbmVsLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMC1hbHBoYS42CmRuNTViS3VoQkExeDVhMG90MjJHd3hrNVFEcm5KM1BoQVJTNnlhUnZpbC9RUnE2aUxqR3g0eDV4Y2NZRU5qYmhXb2drRnNCNXVCanVscjZ4VnNYSEJRPT0K",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_universal.app.tar.gz"
+    },
+    "darwin-x86_64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRmZIdHlUN2lKeEhFaHYyZEFTbjQvWEpnbENheFdHZmRzZDBjWkszMkptZzVXakdmZnMvMVlxUkZBT2FxSG0yUiswSVFCdjk4Rk9YNzIvaDhJOGdGQ1FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczNjg3CWZpbGU6T21uaVBhbmVsLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMC1hbHBoYS42CmRuNTViS3VoQkExeDVhMG90MjJHd3hrNVFEcm5KM1BoQVJTNnlhUnZpbC9RUnE2aUxqR3g0eDV4Y2NZRU5qYmhXb2drRnNCNXVCanVscjZ4VnNYSEJRPT0K",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_universal.app.tar.gz"
+    },
+    "darwin-universal-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRb21NS0VHUGdmRmZIdHlUN2lKeEhFaHYyZEFTbjQvWEpnbENheFdHZmRzZDBjWkszMkptZzVXakdmZnMvMVlxUkZBT2FxSG0yUiswSVFCdjk4Rk9YNzIvaDhJOGdGQ1FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTczNjg3CWZpbGU6T21uaVBhbmVsLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMC1hbHBoYS42CmRuNTViS3VoQkExeDVhMG90MjJHd3hrNVFEcm5KM1BoQVJTNnlhUnZpbC9RUnE2aUxqR3g0eDV4Y2NZRU5qYmhXb2drRnNCNXVCanVscjZ4VnNYSEJRPT0K",
+      "url": "https://github.com/RealDoc06/OmniPanel/releases/download/v0.1.0-alpha.6/OmniPanel_0.1.0-alpha.6_universal.app.tar.gz"
+    }
+  }
+}
