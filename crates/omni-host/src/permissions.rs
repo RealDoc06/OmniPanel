@@ -39,15 +39,20 @@ mod macos {
         // macOS doesn't tell "never asked" from "turned off" here, and its prompt works for both.
         let accessibility =
             if keys::permitted(false) { AudioPermission::Granted } else { AudioPermission::Undetermined };
-        [
-            (Permission::SystemAudio, audio.capabilities().permission),
-            (Permission::Microphone, audio.microphone_permission()),
-            (Permission::Accessibility, Some(accessibility)),
-            (Permission::Automation, None),
-            (Permission::LocalNetwork, None),
-        ]
-        .map(|(permission, state)| PermissionStatus { permission, state })
-        .into()
+        // Before 14.2 macOS has no app volumes, nor the permission for them.
+        let system_audio = audio.capabilities();
+        let system_audio = (system_audio.per_app_volume || system_audio.permission.is_some())
+            .then_some((Permission::SystemAudio, system_audio.permission));
+        system_audio
+            .into_iter()
+            .chain([
+                (Permission::Microphone, audio.microphone_permission()),
+                (Permission::Accessibility, Some(accessibility)),
+                (Permission::Automation, None),
+                (Permission::LocalNetwork, None),
+            ])
+            .map(|(permission, state)| PermissionStatus { permission, state })
+            .collect()
     }
 
     pub fn request(audio: &AudioController, permission: Permission) {

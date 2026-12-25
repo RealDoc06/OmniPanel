@@ -799,7 +799,10 @@ const api: Api = {
     });
   },
   setDefaultDevice: async (direction, id) => {
-    for (const device of devicesOf(direction)) device.isDefault = device.id === id;
+    for (const device of devicesOf(direction)) {
+      if (device.isDefault) deviceLevels[device.id] = { ...(direction === "output" ? mixer.master : mixer.mic) };
+      device.isDefault = device.id === id;
+    }
     return reply(undefined);
   },
   setDeviceVolume: async (direction, id, value) => {

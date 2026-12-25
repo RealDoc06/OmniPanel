@@ -12,7 +12,7 @@ import { describeAction, recordsOnly } from "../lib/actions";
 import { api, shell } from "../lib/backend";
 import { usePolling, useResource, useThrottled } from "../lib/hooks";
 import type { IconName } from "../lib/icons";
-import { patchSection, run, useAppTheme, useProfiles, useRuntime, useSettings, useVoicePresets } from "../lib/store";
+import { patchSection, quitFromPanel, run, useAppTheme, useProfiles, useRuntime, useSettings, useVoicePresets } from "../lib/store";
 import { applyTheme } from "../lib/theme";
 import { toast, toastError } from "../lib/toast";
 import { useUpdateVersion } from "../lib/updates";
@@ -118,7 +118,7 @@ export function Panel() {
           <Button size="sm" variant="ghost" onClick={() => void run(shell.showMain())}>
             Open OmniPanel
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => void run(shell.requestQuit())}>
+          <Button size="sm" variant="ghost" onClick={() => void run(quitFromPanel())}>
             Quit <span className="text-muted">⌘Q</span>
           </Button>
         </footer>
@@ -136,7 +136,11 @@ function Devices({ direction, state, touch }: { direction: AudioDirection; state
   const hidden = direction === "output" ? menuBar.hiddenSpeakers : menuBar.hiddenMicrophones;
   const devices = state[key].filter((d) => !hidden.includes(d.id));
   const patch = (change: (device: DeviceLevel) => DeviceLevel) => touch((s) => ({ ...s, [key]: s[key].map(change) }));
-  const sendVolume = useThrottled((id: string, value: number) => void api.setDeviceVolume(direction, id, value).catch(toastError), 50);
+  const sendVolume = useThrottled(
+    // The direction goes along: it can change before a delayed call.
+    (to: AudioDirection, id: string, value: number) => void api.setDeviceVolume(to, id, value).catch(toastError),
+    50,
+  );
 
   const select = (id: string) => {
     patch((d) => ({ ...d, isDefault: d.id === id }));
@@ -155,7 +159,7 @@ function Devices({ direction, state, touch }: { direction: AudioDirection; state
           mic={direction === "input"}
           onVolume={(volume) => {
             patch((other) => (other.id === d.id && other.level ? { ...other, level: { ...other.level, volume } } : other));
-            sendVolume(d.id, volume);
+            sendVolume(direction, d.id, volume);
           }}
           onMute={(muted) => {
             patch((other) => (other.id === d.id && other.level ? { ...other, level: { ...other.level, muted } } : other));
@@ -364,8 +368,10 @@ function Voice() {
 
 function Buttons({ state, onPressed }: { state: MenuBarState; onPressed: () => Promise<void> }) {
   const controls = useProfiles().flatMap((p) => p.pages.flatMap((page) => page.controls));
-  // The chosen ones that still exist, in their order.
-  const buttons = useSettings().menuBar.buttons.flatMap((id) => controls.find((c) => c.id === id) ?? []);
+  // The chosen ones that still exist and do something, in their order.
+  const buttons = useSettings().menuBar.buttons.flatMap(
+    (id) => controls.find((c) => c.id === id && c.kind.type === "button" && c.kind.action) ?? [],
+  );
   if (buttons.length === 0) return null;
 
   const press = async (id: string) => {
@@ -390,8 +396,9 @@ function Buttons({ state, onPressed }: { state: MenuBarState; onPressed: () => P
             title={name}
             aria-label={name}
             aria-pressed={live?.active}
+            disabled={live?.disabled}
             onClick={() => void press(control.id)}
-            className={cx("aspect-square rounded-ui hover:brightness-125 active:brightness-75", live?.disabled && "opacity-40")}
+            className={cx("aspect-square rounded-ui enabled:hover:brightness-125 enabled:active:brightness-75", live?.disabled && "opacity-40")}
           >
             <DeckControlView control={control} active={live?.active} truncateLabel />
           </button>

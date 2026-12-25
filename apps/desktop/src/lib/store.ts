@@ -16,7 +16,7 @@ import type {
 } from "@omni/protocol";
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
-import { api, imageUrl, onHostEvent } from "./backend";
+import { api, imageUrl, onHostEvent, shell } from "./backend";
 import { createSaver, drainSavers, emptyPatch, quitAfterFlush, rebase, settlePatch, type SettingsPatch, type SettingsSection } from "./saver";
 import { findTheme } from "./theme";
 import { toast, toastError } from "./toast";
@@ -84,6 +84,8 @@ document.addEventListener("visibilitychange", () => {
 
 // Shell menus and the UI share a bounded flush, then always quit.
 export const quit = () => quitAfterFlush(flushAll, api.quit);
+/** The panel has edits of its own (the voice changer): saved first, then the shell asks the main window. */
+export const quitFromPanel = () => quitAfterFlush(flushAll, shell.requestQuit);
 window.addEventListener("omni-quit", () => {
   void run(quit());
 });

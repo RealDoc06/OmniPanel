@@ -730,15 +730,46 @@ impl Platform {
         Ok(tx)
     }
 
-    /// Default output plus the controls it lacks, when a software master can stand in.
-    fn soft_master(&self) -> Result<(ObjectId, Controls)> {
-        let device = device::default_device(Endpoint::Output)?;
-        let controls = if tap::supported() {
+    /// The controls of the default output `device`: for those it lacks, a software
+    /// master can stand in.
+    fn soft_master(&self, device: ObjectId) -> Controls {
+        if tap::supported() {
             self.shared.lock().controls(device)
         } else {
             Controls { volume: true, mute: true } // no taps: the device's controls or nothing
-        };
-        Ok((device, controls))
+        }
+    }
+
+    // Levels of `device`, the default one of `endpoint`. The caller looks it up once, so
+    // a default that changes meanwhile can't mix up two devices.
+
+    fn default_level(&self, device: ObjectId, endpoint: Endpoint) -> Result<VolumeState> {
+        if endpoint == Endpoint::Input {
+            return device::state(device, endpoint);
+        }
+        let controls = self.soft_master(device);
+        if controls.volume && controls.mute {
+            return device::state(device, endpoint);
+        }
+        let soft = self.shared.lock().master;
+        Ok(VolumeState {
+            volume: if controls.volume { device::volume(device, endpoint)?.unwrap_or(1.0) } else { soft.volume },
+            muted: if controls.mute { device::muted(device, endpoint)?.unwrap_or(false) } else { soft.muted },
+        })
+    }
+
+    fn set_default_volume(&self, device: ObjectId, endpoint: Endpoint, volume: f32) -> Result<()> {
+        if endpoint == Endpoint::Output && !self.soft_master(device).volume {
+            return self.update_master(device, |level| level.volume = volume);
+        }
+        device::set_volume(device, endpoint, volume)
+    }
+
+    fn set_default_muted(&self, device: ObjectId, endpoint: Endpoint, muted: bool) -> Result<()> {
+        if endpoint == Endpoint::Output && !self.soft_master(device).mute {
+            return self.update_master(device, |level| level.muted = muted);
+        }
+        device::set_muted(device, endpoint, muted)
     }
 }
 
@@ -847,7 +878,8 @@ impl Backend for Platform {
                 name: device::name(device),
                 kind: device::kind(device),
                 is_default,
-                level: if is_default { self.endpoint(endpoint) } else { device::state(device, endpoint) }.ok(),
+                level: if is_default { self.default_level(device, endpoint) } else { device::state(device, endpoint) }
+                    .ok(),
             })
         });
         Ok(levels.collect())
@@ -860,7 +892,7 @@ impl Backend for Platform {
     fn set_device_volume(&self, endpoint: Endpoint, id: &str, volume: f32) -> Result<()> {
         let device = connected(id)?;
         if device::default_device(endpoint).is_ok_and(|default| default == device) {
-            return self.set_endpoint_volume(endpoint, volume);
+            return self.set_default_volume(device, endpoint, volume);
         }
         device::set_volume(device, endpoint, volume)
     }
@@ -868,7 +900,7 @@ impl Backend for Platform {
     fn set_device_muted(&self, endpoint: Endpoint, id: &str, muted: bool) -> Result<()> {
         let device = connected(id)?;
         if device::default_device(endpoint).is_ok_and(|default| default == device) {
-            return self.set_endpoint_muted(endpoint, muted);
+            return self.set_default_muted(device, endpoint, muted);
         }
         device::set_muted(device, endpoint, muted)
     }
@@ -878,38 +910,15 @@ impl Backend for Platform {
     }
 
     fn endpoint(&self, endpoint: Endpoint) -> Result<VolumeState> {
-        if endpoint == Endpoint::Input {
-            return device::state(device::default_device(endpoint)?, endpoint);
-        }
-        let (device, controls) = self.soft_master()?;
-        if controls.volume && controls.mute {
-            return device::state(device, endpoint);
-        }
-        let soft = self.shared.lock().master;
-        Ok(VolumeState {
-            volume: if controls.volume { device::volume(device, endpoint)?.unwrap_or(1.0) } else { soft.volume },
-            muted: if controls.mute { device::muted(device, endpoint)?.unwrap_or(false) } else { soft.muted },
-        })
+        self.default_level(device::default_device(endpoint)?, endpoint)
     }
 
     fn set_endpoint_volume(&self, endpoint: Endpoint, volume: f32) -> Result<()> {
-        if endpoint == Endpoint::Output {
-            let (device, controls) = self.soft_master()?;
-            if !controls.volume {
-                return self.update_master(device, |level| level.volume = volume);
-            }
-        }
-        device::set_volume(device::default_device(endpoint)?, endpoint, volume)
+        self.set_default_volume(device::default_device(endpoint)?, endpoint, volume)
     }
 
     fn set_endpoint_muted(&self, endpoint: Endpoint, muted: bool) -> Result<()> {
-        if endpoint == Endpoint::Output {
-            let (device, controls) = self.soft_master()?;
-            if !controls.mute {
-                return self.update_master(device, |level| level.muted = muted);
-            }
-        }
-        device::set_muted(device::default_device(endpoint)?, endpoint, muted)
+        self.set_default_muted(device::default_device(endpoint)?, endpoint, muted)
     }
 
     fn apps(&self) -> Result<Vec<AppAudio>> {
@@ -1132,7 +1141,7 @@ mod tests {
     fn software_master_composes_with_app_taps() {
         require_permission();
         let platform = Platform::new();
-        let (_, controls) = platform.soft_master().unwrap();
+        let controls = platform.soft_master(device::default_device(Endpoint::Output).unwrap());
         if controls.volume {
             eprintln!("skipped: the default output has its own volume control");
             return;
