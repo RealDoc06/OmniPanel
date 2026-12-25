@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.6
+
+- macOS: clicking the menu bar icon opens a panel with your speakers, microphones and app volumes, the voice changer and
+  any of your buttons. Choose what it shows in **Settings → Menu bar**. The old menu is on right-click.
+- macOS: **Settings → Permissions** shows every permission OmniPanel uses and whether it is allowed, with a button to
+  allow it or open its page in System Settings.
+
 ## 0.1.0-alpha.5
 
 - Every HTTPS request (AI providers, HTTP and Home Assistant actions, update checks) prefers post-quantum key exchange
