@@ -8,9 +8,10 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::action::{Action, VolumeTarget};
+use crate::action::{Action, AudioDirection, VolumeTarget};
 use crate::ai::GenerateRequest;
 use crate::model::{DeckSettings, Profile, Settings, Theme, VoicePreset};
+use crate::runtime::Permission;
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "cmd", content = "args", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -100,6 +101,37 @@ pub enum HostRequest {
         target: VolumeTarget,
         muted: bool,
     },
+    /// Everything the menu bar panel shows (`MenuBarState`).
+    GetMenuBar,
+    /// Makes a device the system's speaker or microphone.
+    SetDefaultDevice {
+        direction: AudioDirection,
+        id: String,
+    },
+    SetDeviceVolume {
+        direction: AudioDirection,
+        id: String,
+        value: f32,
+    },
+    SetDeviceMuted {
+        direction: AudioDirection,
+        id: String,
+        muted: bool,
+    },
+    /// An app's icon as a data URL; `None` when it has none or can't be read.
+    AppIcon {
+        app: String,
+    },
+    /// Run a layout's button by `Control::id`, as its keyboard shortcut would.
+    PressButton {
+        id: String,
+    },
+    /// The system permissions OmniPanel uses, in display order (macOS; none elsewhere).
+    GetPermissions,
+    /// Shows the system prompt where there is one, and returns every permission after.
+    RequestPermission {
+        permission: Permission,
+    },
     VoiceDevices,
     VoiceLevels,
     /// Linux: creates the OmniPanel virtual mic, returns its output device id.
@@ -165,6 +197,9 @@ pub struct SettingsPatch {
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     #[ts(optional)]
     pub voice: Option<VoiceSettingsPatch>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[ts(optional)]
+    pub menu_bar: Option<MenuBarSettingsPatch>,
 }
 
 impl SettingsPatch {
@@ -205,6 +240,9 @@ impl SettingsPatch {
         }
         if let Some(value) = self.voice {
             value.apply(&mut settings.voice);
+        }
+        if let Some(value) = self.menu_bar {
+            value.apply(&mut settings.menu_bar);
         }
     }
 }
@@ -414,6 +452,67 @@ impl VoiceSettingsPatch {
         }
         if let Some(value) = self.share_gain_db {
             settings.share_gain_db = value;
+        }
+    }
+}
+
+/// Changed settings fields only; omitted fields retain their current values.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct MenuBarSettingsPatch {
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[ts(optional)]
+    pub speakers: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[ts(optional)]
+    pub microphones: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[ts(optional)]
+    pub apps: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[ts(optional)]
+    pub voice: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[ts(optional)]
+    pub buttons: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[ts(optional)]
+    pub hidden_speakers: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[ts(optional)]
+    pub hidden_microphones: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[ts(optional)]
+    pub hidden_apps: Option<Vec<String>>,
+}
+
+impl MenuBarSettingsPatch {
+    /// Apply under the caller's config lock.
+    pub fn apply(self, settings: &mut crate::MenuBarSettings) {
+        if let Some(value) = self.speakers {
+            settings.speakers = value;
+        }
+        if let Some(value) = self.microphones {
+            settings.microphones = value;
+        }
+        if let Some(value) = self.apps {
+            settings.apps = value;
+        }
+        if let Some(value) = self.voice {
+            settings.voice = value;
+        }
+        if let Some(value) = self.buttons {
+            settings.buttons = value;
+        }
+        if let Some(value) = self.hidden_speakers {
+            settings.hidden_speakers = value;
+        }
+        if let Some(value) = self.hidden_microphones {
+            settings.hidden_microphones = value;
+        }
+        if let Some(value) = self.hidden_apps {
+            settings.hidden_apps = value;
         }
     }
 }

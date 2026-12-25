@@ -50,6 +50,7 @@ pub struct Settings {
     pub obs: ObsSettings,
     pub home_assistant: HomeAssistantSettings,
     pub voice: VoiceSettings,
+    pub menu_bar: MenuBarSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -132,6 +133,26 @@ pub struct VoiceSettings {
     pub shared_apps: Vec<String>,
     /// Level of the shared app sound, -30 to +12 dB.
     pub share_gain_db: f32,
+}
+
+/// What the panel under the macOS menu bar icon shows.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct MenuBarSettings {
+    pub speakers: bool,
+    pub microphones: bool,
+    pub apps: bool,
+    /// Voice changer switch and preset.
+    pub voice: bool,
+    /// Buttons of any layout by [`Control::id`], in display order. An id whose
+    /// button is gone is skipped.
+    pub buttons: Vec<String>,
+    /// Left out of their lists: device ids for speakers and microphones, `AppAudio::id`
+    /// for apps. Lists of what to hide, so anything new shows up by itself.
+    pub hidden_speakers: Vec<String>,
+    pub hidden_microphones: Vec<String>,
+    pub hidden_apps: Vec<String>,
 }
 
 impl VoiceSettings {
@@ -602,6 +623,22 @@ impl Default for Settings {
             obs: ObsSettings::default(),
             home_assistant: HomeAssistantSettings::default(),
             voice: VoiceSettings::default(),
+            menu_bar: MenuBarSettings::default(),
+        }
+    }
+}
+
+impl Default for MenuBarSettings {
+    fn default() -> Self {
+        Self {
+            speakers: true,
+            microphones: true,
+            apps: true,
+            voice: false,
+            buttons: vec![],
+            hidden_speakers: vec![],
+            hidden_microphones: vec![],
+            hidden_apps: vec![],
         }
     }
 }

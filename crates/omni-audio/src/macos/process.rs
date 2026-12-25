@@ -10,12 +10,14 @@ use std::collections::HashMap;
 use std::ffi::{CStr, c_char};
 use std::sync::OnceLock;
 
+use objc2::AnyThread;
 use objc2::rc::{Retained, autoreleasepool};
-use objc2_app_kit::{NSApplicationActivationPolicy, NSRunningApplication};
+use objc2_app_kit::{NSApplicationActivationPolicy, NSBitmapImageFileType, NSBitmapImageRep, NSRunningApplication};
 use objc2_core_audio::{
     kAudioHardwarePropertyProcessObjectList, kAudioProcessPropertyBundleID, kAudioProcessPropertyIsRunningOutput,
     kAudioProcessPropertyPID,
 };
+use objc2_foundation::{NSDictionary, NSPoint, NSRect, NSSize};
 
 use super::ca::{self, ObjectId, Status};
 
@@ -126,6 +128,23 @@ fn identify(pid: i32, bundle_id: &str) -> Identity {
 
 fn running_app(pid: i32) -> Option<Retained<NSRunningApplication>> {
     NSRunningApplication::runningApplicationWithProcessIdentifier(pid)
+}
+
+/// PNG of the app's icon, sized for a list row.
+pub fn icon(pid: i32) -> Option<Vec<u8>> {
+    /// Twice the size it is shown at, for Retina screens.
+    const PIXELS: f64 = 48.0;
+    autoreleasepool(|_| {
+        let icon = running_app(pid)?.icon()?;
+        let mut rect = NSRect::new(NSPoint::ZERO, NSSize::new(PIXELS, PIXELS));
+        // SAFETY: `rect` outlives the call; without hints there is nothing else to get right.
+        let image = unsafe { icon.CGImageForProposedRect_context_hints(&mut rect, None, None) }?;
+        let bitmap = NSBitmapImageRep::initWithCGImage(NSBitmapImageRep::alloc(), &image);
+        // SAFETY: no properties, so none of the wrong type.
+        let png =
+            unsafe { bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) };
+        png.map(|data| data.to_vec())
+    })
 }
 
 /// The process macOS holds responsible for `pid` (the app behind an XPC service or

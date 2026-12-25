@@ -55,8 +55,8 @@ use self::process::{AppGroup, Processes};
 use self::tap::{Source, Tap};
 use self::tcc::Permission;
 use crate::{
-    AppAudio, AppRoute, AudioCapabilities, AudioDevices, AudioError, Backend, Endpoint, Result, VolumeState, find_app,
-    find_device,
+    AppAudio, AppRoute, AudioCapabilities, AudioDevices, AudioError, Backend, DeviceLevel, Endpoint, Result,
+    VolumeState, find_app, find_device,
 };
 
 /// Health check / fallback poll while taps exist or wanted ones are missing: dead or
@@ -71,6 +71,8 @@ const CROSSFADE: Duration = Duration::from_millis(60);
 const RETRY: Duration = Duration::from_secs(5);
 /// How long an unanswered / denied permission status is reused (each check is an IPC to tccd).
 const PERMISSION_TTL: Duration = Duration::from_secs(2);
+/// How long a permission prompt is waited for: long enough to read it.
+const PROMPT_TIMEOUT: Duration = Duration::from_secs(120);
 
 const PERMISSION_HINT: &str = "allow OmniPanel under System Settings > Privacy & Security > \
      Screen & System Audio Recording (System Audio Recording Only)";
@@ -319,7 +321,7 @@ impl State {
         let status = match self.checked {
             Some((at, status)) if at.elapsed() < PERMISSION_TTL => status,
             _ => {
-                let status = tcc::status();
+                let status = tcc::status(tcc::SYSTEM_AUDIO);
                 self.granted = status == Some(Permission::Granted);
                 self.checked = Some((Instant::now(), status));
                 status
@@ -563,6 +565,10 @@ fn aggregate(device: ObjectId) -> bool {
     device::transport(device) == kAudioDeviceTransportTypeAggregate
 }
 
+fn connected(uid: &str) -> Result<ObjectId> {
+    ca::device_with_uid(uid).ok_or_else(|| AudioError::DeviceNotFound(uid.into()))
+}
+
 /// This process's HAL object (excluded from the master tap: our own output is the
 /// re-rendered audio, tapping it would feed back).
 fn own_process() -> Option<ObjectId> {
@@ -700,7 +706,7 @@ impl Platform {
                     state.prompted = true;
                     let answer = state.prompt_answer.clone();
                     // The callback must not take the state lock: it may run before `request` returns.
-                    tcc::request(move |ok| {
+                    tcc::request(tcc::SYSTEM_AUDIO, move |ok| {
                         answer.store(if ok { Answer::Granted } else { Answer::Denied } as u8, Release);
                         let _ = wake.send(Msg::Wake);
                     });
@@ -792,8 +798,6 @@ impl Backend for Platform {
     }
 
     fn request_permission(&self) -> Option<Permission> {
-        /// Long enough to read the prompt; the UI waits this long at most.
-        const ANSWER: Duration = Duration::from_secs(120);
         let answer = {
             let mut state = self.shared.lock();
             let permission = state.permission();
@@ -809,13 +813,68 @@ impl Backend for Platform {
             }
             state.prompt_answer.clone()
         };
-        let deadline = Instant::now() + ANSWER;
+        let deadline = Instant::now() + PROMPT_TIMEOUT;
         while answer.load(Acquire) == Answer::None as u8 && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(100));
         }
         let mut state = self.shared.lock();
         state.checked = None;
         state.permission()
+    }
+
+    fn microphone_permission(&self) -> Option<Permission> {
+        tcc::status(tcc::MICROPHONE)
+    }
+
+    fn request_microphone_permission(&self) -> Option<Permission> {
+        if self.microphone_permission() == Some(Permission::Undetermined) {
+            let (tx, answer) = mpsc::channel();
+            tcc::request(tcc::MICROPHONE, move |_| {
+                let _ = tx.send(());
+            });
+            let _ = answer.recv_timeout(PROMPT_TIMEOUT);
+        }
+        self.microphone_permission()
+    }
+
+    /// The default output's level is the one the master controls, in software or not.
+    fn device_levels(&self, endpoint: Endpoint) -> Result<Vec<DeviceLevel>> {
+        let default = device::default_device(endpoint).ok();
+        let levels = device::selectable(endpoint)?.into_iter().filter_map(|device| {
+            let is_default = Some(device) == default;
+            Some(DeviceLevel {
+                id: device::uid(device).ok()?,
+                name: device::name(device),
+                kind: device::kind(device),
+                is_default,
+                level: if is_default { self.endpoint(endpoint) } else { device::state(device, endpoint) }.ok(),
+            })
+        });
+        Ok(levels.collect())
+    }
+
+    fn set_default_device(&self, endpoint: Endpoint, id: &str) -> Result<()> {
+        device::set_default_device(endpoint, connected(id)?)
+    }
+
+    fn set_device_volume(&self, endpoint: Endpoint, id: &str, volume: f32) -> Result<()> {
+        let device = connected(id)?;
+        if device::default_device(endpoint).is_ok_and(|default| default == device) {
+            return self.set_endpoint_volume(endpoint, volume);
+        }
+        device::set_volume(device, endpoint, volume)
+    }
+
+    fn set_device_muted(&self, endpoint: Endpoint, id: &str, muted: bool) -> Result<()> {
+        let device = connected(id)?;
+        if device::default_device(endpoint).is_ok_and(|default| default == device) {
+            return self.set_endpoint_muted(endpoint, muted);
+        }
+        device::set_muted(device, endpoint, muted)
+    }
+
+    fn app_icon(&self, app: &str) -> Option<Vec<u8>> {
+        process::icon(i32::try_from(self.find(app).ok()?.pid?).ok()?)
     }
 
     fn endpoint(&self, endpoint: Endpoint) -> Result<VolumeState> {

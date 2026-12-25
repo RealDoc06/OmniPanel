@@ -67,6 +67,11 @@
     cursor: default;
   }
 
+  /* The menu bar panel's window is transparent around its rounded corners. */
+  [data-panel] body {
+    background: transparent;
+  }
+
   input,
   textarea,
   [data-selectable] {
@@ -119,6 +124,10 @@
     margin-top: -4.5px;
     border-radius: 50%;
     background: var(--fg);
+  }
+  /* `--fill`: how far the track is colored, for sliders that show it (the menu bar panel). */
+  [data-panel] input[type="range"]::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, var(--accent) var(--fill), color-mix(in srgb, var(--fg) 16%, transparent) 0);
   }
   input[type="range"]::-moz-range-track {
     height: 3px;

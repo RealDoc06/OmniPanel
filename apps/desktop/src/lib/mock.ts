@@ -7,11 +7,14 @@ import type {
   AppRoute,
   AppState,
   AudioDeviceInfo,
+  AudioDirection,
   AudioPermission,
   Config,
   Control,
   DeckSettings,
   Device,
+  DeviceKind,
+  DeviceLevel,
   Effect,
   GeneratedControl,
   HostEvent,
@@ -19,6 +22,7 @@ import type {
   LogEntry,
   MixerState,
   PairingInfo,
+  Permission,
   Profile,
   RuntimeState,
   Style,
@@ -29,7 +33,7 @@ import type {
 } from "@omni/protocol";
 import { findDevice } from "./actions";
 import type { Api } from "./api";
-import type { Backend, UpdateStatus } from "./backend";
+import type { Backend, Shell, UpdateStatus } from "./backend";
 import { emptyStyle } from "./controls";
 import { MIDNIGHT } from "./theme";
 import { rebase } from "./saver";
@@ -268,6 +272,16 @@ function initialConfig(): Config {
         sharedApps: [],
         shareGainDb: 0,
       },
+      menuBar: {
+        speakers: true,
+        microphones: true,
+        apps: true,
+        voice: true,
+        buttons: [main, streaming].flatMap((p) => p.pages[0]?.controls.slice(6, 8).map((c) => c.id) ?? []),
+        hiddenSpeakers: [],
+        hiddenMicrophones: [],
+        hiddenApps: [],
+      },
     },
     profiles: [main, streaming],
     devices,
@@ -319,6 +333,43 @@ const DEFAULT_FOLLOWS = "An app sent to the default device follows the default f
 const os = /mac/i.test(navigator.platform) ? "macos" : /win/i.test(navigator.platform) ? "windows" : "linux";
 /** macOS System Audio Recording; `requestAudioPermission` grants it. */
 let audioPermission: AudioPermission | null = os === "macos" ? "undetermined" : null;
+const permissions: Record<Exclude<Permission, "systemAudio">, AudioPermission | null> = {
+  microphone: "denied",
+  accessibility: "undetermined",
+  automation: null,
+  localNetwork: null,
+};
+
+const deviceKinds: Record<string, DeviceKind> = { airpods: "bluetooth", "blackhole-in": "virtual", "blackhole-out": "virtual", mv7: "other" };
+/** Levels of the devices that are not the default; the default one's is the master or mic. */
+const deviceLevels: Record<string, VolumeState | null> = {
+  airpods: { volume: 0.5, muted: false },
+  mv7: { volume: 0.9, muted: false },
+  "blackhole-in": null,
+  "blackhole-out": null,
+};
+const toggled = new Set<string>();
+
+function levelOf(direction: AudioDirection, device: AudioDeviceInfo): VolumeState | null {
+  if (device.isDefault) return direction === "output" ? mixer.master : mixer.mic;
+  return (deviceLevels[device.id] ??= device.id in deviceLevels ? null : { volume: 1, muted: false });
+}
+const levels = (direction: AudioDirection, devices: readonly AudioDeviceInfo[]): DeviceLevel[] =>
+  devices.map((d) => ({ id: d.id, name: d.name, kind: deviceKinds[d.id] ?? "builtIn", isDefault: d.isDefault, level: levelOf(direction, d) }));
+const devicesOf = (direction: AudioDirection) => (direction === "output" ? audioDevices.outputs : audioDevices.inputs);
+function deviceLevel(direction: AudioDirection, id: string): VolumeState {
+  const device = devicesOf(direction).find((d) => d.id === id);
+  const level = device && levelOf(direction, device);
+  if (!level) throw `no audio device matches "${id}"`;
+  return level;
+}
+const permissionList = () =>
+  os === "macos"
+    ? [
+        { permission: "systemAudio" as const, state: audioPermission },
+        ...(["microphone", "accessibility", "automation", "localNetwork"] as const).map((permission) => ({ permission, state: permissions[permission] })),
+      ]
+    : [];
 
 function runtime(): RuntimeState {
   const { settings } = config;
@@ -735,6 +786,42 @@ const api: Api = {
     return reply(undefined, 5);
   },
 
+  getMenuBar: async () => {
+    const state = await api.getMixer();
+    const existing = new Set(config.profiles.flatMap((p) => p.pages.flatMap((page) => page.controls.map((c) => c.id))));
+    return reply({
+      speakers: levels("output", audioDevices.outputs),
+      microphones: levels("input", audioDevices.inputs),
+      mixer: state,
+      buttons: config.settings.menuBar.buttons
+        .filter((id) => existing.has(id))
+        .map((id) => ({ id, active: toggled.has(id), value: null, label: null, disabled: false })),
+    });
+  },
+  setDefaultDevice: async (direction, id) => {
+    for (const device of devicesOf(direction)) device.isDefault = device.id === id;
+    return reply(undefined);
+  },
+  setDeviceVolume: async (direction, id, value) => {
+    deviceLevel(direction, id).volume = value;
+    return reply(undefined, 5);
+  },
+  setDeviceMuted: async (direction, id, muted) => {
+    deviceLevel(direction, id).muted = muted;
+    return reply(undefined, 5);
+  },
+  appIcon: () => reply(null),
+  pressButton: async (id) => {
+    if (!toggled.delete(id)) toggled.add(id);
+    return reply({ message: null });
+  },
+  getPermissions: () => reply(permissionList()),
+  requestPermission: async (permission) => {
+    if (permission === "systemAudio") await api.requestAudioPermission();
+    else if (permissions[permission] === "undetermined") permissions[permission] = "granted";
+    return reply(permissionList());
+  },
+
   voiceDevices: () => reply(audioDevices),
   voiceLevels: () => {
     const on = config.settings.voice.enabled;
@@ -828,8 +915,9 @@ const setUpdateStatus = (status: UpdateStatus) => {
 };
 const MOCK_UPDATE = "9.9.9";
 
-export const backend: Backend = {
+export const mock = (shell: Shell): Backend => ({
   api,
+  shell,
   onHostEvent: async (handler) => {
     listeners.add(handler);
     return () => listeners.delete(handler);
@@ -866,7 +954,7 @@ export const backend: Backend = {
       setUpdateStatus({ state: "upToDate" });
     },
   },
-};
+});
 
 // A few log lines so the log view isn't empty.
 setTimeout(() => {

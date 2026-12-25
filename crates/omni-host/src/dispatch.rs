@@ -79,7 +79,12 @@ impl Host {
     /// Run a control's action from a deck press or hotkey. Runs of a control
     /// with a toggle wait for each other, so a double press runs `on` then
     /// `off` instead of `on` twice (the state flips only after a branch ran).
-    async fn run_control(&self, origin: Origin<'_>, control_id: &str, action: &Action) -> crate::Result<ActionOutcome> {
+    pub(crate) async fn run_control(
+        &self,
+        origin: Origin<'_>,
+        control_id: &str,
+        action: &Action,
+    ) -> crate::Result<ActionOutcome> {
         let mut has_toggle = false;
         action.walk(&mut |a| has_toggle |= matches!(a, Action::Toggle { .. }));
         if !has_toggle {

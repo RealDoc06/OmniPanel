@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::model::{Config, Device, Theme, VoicePreset};
+use crate::protocol::ControlState;
 
 /// Snapshot returned by the `get_state` command.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -274,6 +275,71 @@ pub struct AudioDeviceInfo {
 pub struct AudioDevices {
     pub inputs: Vec<AudioDeviceInfo>,
     pub outputs: Vec<AudioDeviceInfo>,
+}
+
+/// What a device is, for its icon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum DeviceKind {
+    BuiltIn,
+    Bluetooth,
+    /// HDMI, DisplayPort.
+    Display,
+    /// Software: virtual cables, call apps, multi-output devices.
+    Virtual,
+    Other,
+}
+
+/// A speaker or microphone with its own level.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DeviceLevel {
+    pub id: String,
+    pub name: String,
+    pub kind: DeviceKind,
+    pub is_default: bool,
+    /// `None` when the device has no volume to change.
+    pub level: Option<VolumeState>,
+}
+
+/// What the menu bar panel shows, whatever `MenuBarSettings` hides.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MenuBarState {
+    pub speakers: Vec<DeviceLevel>,
+    pub microphones: Vec<DeviceLevel>,
+    pub mixer: MixerState,
+    /// Live state of the buttons in `MenuBarSettings::buttons` that still exist.
+    pub buttons: Vec<ControlState>,
+}
+
+/// A macOS privacy permission.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Permission {
+    /// App volumes, speakers per app, sharing app sound.
+    SystemAudio,
+    /// Voice changer.
+    Microphone,
+    /// Pressing keys and typing text.
+    Accessibility,
+    /// AppleScript that controls other apps. macOS asks for each app it controls.
+    Automation,
+    /// OBS, Home Assistant and HTTP requests on other computers of the network.
+    LocalNetwork,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PermissionStatus {
+    pub permission: Permission,
+    /// `None` where macOS doesn't tell; it asks by itself on first use.
+    pub state: Option<AudioPermission>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

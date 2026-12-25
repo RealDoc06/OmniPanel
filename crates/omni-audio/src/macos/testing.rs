@@ -14,7 +14,8 @@ use super::tcc;
 /// Tap tests need System Audio Recording for the app running them (the terminal);
 /// without it tap creation blocks on the system prompt for a minute.
 pub fn require_permission() {
-    assert_eq!(tcc::status(), Some(tcc::Permission::Granted), "allow System Audio Recording for this terminal first");
+    let status = tcc::status(tcc::SYSTEM_AUDIO);
+    assert_eq!(status, Some(tcc::Permission::Granted), "allow System Audio Recording for this terminal first");
 }
 
 /// Some process is doing IO on the device.

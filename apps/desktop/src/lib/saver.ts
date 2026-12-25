@@ -155,7 +155,7 @@ export async function quitAfterFlush(flush: () => Promise<void>, quit: () => Pro
 // ---------------------------------------------------------------------------
 // Settings patches
 
-/** Settings fields that are nested objects (usb, ai, obs, homeAssistant, voice). */
+/** Settings fields that are nested objects (usb, ai, obs, homeAssistant, voice, menuBar). */
 export type SettingsSection = { [K in keyof Settings]: Settings[K] extends object ? K : never }[keyof Settings];
 
 /** Unconfirmed settings edits: top-level fields, and the edited fields of each nested section. */
@@ -166,7 +166,7 @@ export interface SettingsPatch {
 
 export const emptyPatch = (): SettingsPatch => ({
   fields: {},
-  sections: { usb: {}, ai: {}, obs: {}, homeAssistant: {}, voice: {} },
+  sections: { usb: {}, ai: {}, obs: {}, homeAssistant: {}, voice: {}, menuBar: {} },
 });
 
 /** `settings` with the edits in `patch` on top. */
@@ -178,6 +178,7 @@ export function rebase(settings: Settings, { fields, sections }: SettingsPatch):
     obs: { ...settings.obs, ...sections.obs },
     homeAssistant: { ...settings.homeAssistant, ...sections.homeAssistant },
     voice: { ...settings.voice, ...sections.voice },
+    menuBar: { ...settings.menuBar, ...sections.menuBar },
   };
   return { ...settings, ...fields, ...merged };
 }
@@ -201,6 +202,7 @@ export function settlePatch(current: SettingsPatch, sent: SettingsPatch): Settin
       obs: unsent(a.obs, b.obs),
       homeAssistant: unsent(a.homeAssistant, b.homeAssistant),
       voice: unsent(a.voice, b.voice),
+      menuBar: unsent(a.menuBar, b.menuBar),
     },
   };
   const empty = [rest.fields, ...Object.values(rest.sections)].every((edits) => Object.keys(edits).length === 0);

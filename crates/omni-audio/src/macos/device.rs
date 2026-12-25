@@ -8,15 +8,18 @@
 //! backend falls back to a software master (see `super::State::master`).
 
 use objc2_core_audio::{
-    AudioObjectPropertyAddress, kAudioDevicePropertyDeviceUID, kAudioDevicePropertyMute,
-    kAudioDevicePropertyPreferredChannelsForStereo, kAudioDevicePropertyStreams, kAudioDevicePropertyTransportType,
-    kAudioDevicePropertyVolumeScalar, kAudioDeviceTransportTypeAggregate, kAudioDeviceTransportTypeVirtual,
+    AudioObjectPropertyAddress, kAudioDevicePropertyDeviceCanBeDefaultDevice, kAudioDevicePropertyDeviceUID,
+    kAudioDevicePropertyMute, kAudioDevicePropertyPreferredChannelsForStereo, kAudioDevicePropertyStreams,
+    kAudioDevicePropertyTransportType, kAudioDevicePropertyVolumeScalar, kAudioDeviceTransportTypeAggregate,
+    kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE, kAudioDeviceTransportTypeBuiltIn,
+    kAudioDeviceTransportTypeDisplayPort, kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeVirtual,
     kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices,
     kAudioObjectPropertyName, kAudioObjectPropertyScopeInput, kAudioObjectPropertyScopeOutput,
 };
 
 use super::ca::{self, MAIN, ObjectId};
-use crate::{AudioDeviceInfo, AudioError, Endpoint, Result, VolumeState};
+use super::tap::UID_PREFIX;
+use crate::{AudioDeviceInfo, AudioError, DeviceKind, Endpoint, Result, VolumeState};
 
 /// `kAudioHardwareServiceDeviceProperty_VirtualMainVolume` ('vmvc'): balance-preserving
 /// volume across channels; served by the HAL for devices without a main element.
@@ -29,12 +32,19 @@ pub fn scope(endpoint: Endpoint) -> u32 {
     }
 }
 
-pub fn default_device(endpoint: Endpoint) -> Result<ObjectId> {
-    let selector = match endpoint {
+fn default_selector(endpoint: Endpoint) -> u32 {
+    match endpoint {
         Endpoint::Output => kAudioHardwarePropertyDefaultOutputDevice,
         Endpoint::Input => kAudioHardwarePropertyDefaultInputDevice,
-    };
-    match ca::get::<u32>(ca::SYSTEM, ca::global(selector))? {
+    }
+}
+
+pub fn set_default_device(endpoint: Endpoint, device: ObjectId) -> Result<()> {
+    Ok(ca::set(ca::SYSTEM, ca::global(default_selector(endpoint)), &device)?)
+}
+
+pub fn default_device(endpoint: Endpoint) -> Result<ObjectId> {
+    match ca::get::<u32>(ca::SYSTEM, ca::global(default_selector(endpoint)))? {
         0 => Err(AudioError::Unsupported(match endpoint {
             Endpoint::Output => "no output device".into(),
             Endpoint::Input => "no input device".into(),
@@ -78,6 +88,31 @@ pub fn outputs() -> Result<Vec<AudioDeviceInfo>> {
             })
         })
         .collect())
+}
+
+/// Devices that can be the default one, as the Sound settings list them. The private
+/// aggregates of our own taps are left out.
+pub fn selectable(endpoint: Endpoint) -> Result<Vec<ObjectId>> {
+    let streams = ca::prop(kAudioDevicePropertyStreams, scope(endpoint), MAIN);
+    let can_be_default = ca::prop(kAudioDevicePropertyDeviceCanBeDefaultDevice, scope(endpoint), MAIN);
+    let mut devices = ca::get_list::<u32>(ca::SYSTEM, ca::global(kAudioHardwarePropertyDevices))?;
+    devices.retain(|&device| {
+        ca::get_list::<u32>(device, streams).is_ok_and(|s| !s.is_empty())
+            && ca::get::<u32>(device, can_be_default).is_ok_and(|can| can != 0)
+            && uid(device).is_ok_and(|uid| !uid.starts_with(UID_PREFIX))
+    });
+    Ok(devices)
+}
+
+#[allow(non_upper_case_globals)]
+pub fn kind(device: ObjectId) -> DeviceKind {
+    match transport(device) {
+        kAudioDeviceTransportTypeBuiltIn => DeviceKind::BuiltIn,
+        kAudioDeviceTransportTypeBluetooth | kAudioDeviceTransportTypeBluetoothLE => DeviceKind::Bluetooth,
+        kAudioDeviceTransportTypeHDMI | kAudioDeviceTransportTypeDisplayPort => DeviceKind::Display,
+        kAudioDeviceTransportTypeVirtual | kAudioDeviceTransportTypeAggregate => DeviceKind::Virtual,
+        _ => DeviceKind::Other,
+    }
 }
 
 /// Hardware volume; `None` when the device has no settable volume control.

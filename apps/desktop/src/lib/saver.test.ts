@@ -39,6 +39,7 @@ const SETTINGS: Settings = {
     sharedApps: [],
     shareGainDb: 0,
   },
+  menuBar: { speakers: true, microphones: true, apps: true, voice: false, buttons: [], hiddenSpeakers: [], hiddenMicrophones: [], hiddenApps: [] },
 };
 
 test("a host change to voice.enabled survives while hostName is pending", async () => {

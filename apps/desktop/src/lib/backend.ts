@@ -3,7 +3,7 @@
 // - `?bridge=http://127.0.0.1:7711` in a browser: a real engine started with
 //   `cargo run -p omni-host --example serve -- --bridge 7711` (lib/bridge.ts),
 // - otherwise the in-memory mock (lib/mock.ts).
-// Components import `api`, `onHostEvent`, `dialog`, `imageUrl` and `updater` from here.
+// Components import `api`, `onHostEvent`, `dialog`, `imageUrl`, `shell` and `updater` from here.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -34,6 +34,17 @@ export interface Updater {
   install: () => Promise<void>;
 }
 
+/** What the menu bar panel asks of the shell (src-tauri/src/panel.rs, commands.rs). */
+export interface Shell {
+  /** Sizes the panel to its content, and shows it the first time. */
+  fitPanel: (height: number) => Promise<void>;
+  closePanel: () => Promise<void>;
+  /** Opens the main window, at a screen and section like "settings-permissions". */
+  showMain: (place?: string) => Promise<void>;
+  /** Quits after the main window saved its edits. */
+  requestQuit: () => Promise<void>;
+}
+
 export interface Backend {
   api: Api;
   /** Subscribe to host pushes (config, runtime, paired, log). Resolves the unsubscribe function. */
@@ -46,6 +57,7 @@ export interface Backend {
   };
   /** URL of an image imported with `api.importImage`, served by the deck server. */
   imageUrl: (port: number, id: string) => string;
+  shell: Shell;
   updater: Updater;
 }
 
@@ -63,6 +75,12 @@ const tauri = (): Backend => ({
     save: (defaultPath, filters) => save({ defaultPath, filters }),
   },
   imageUrl: deckImageUrl,
+  shell: {
+    fitPanel: (height) => invoke("fit_panel", { height }),
+    closePanel: () => invoke("close_panel"),
+    showMain: (place) => invoke("show_main", { place }),
+    requestQuit: () => invoke("request_quit"),
+  },
   updater: {
     status: () => invoke("update_status"),
     onStatus: (handler) => listen<UpdateStatus>("update-status", (e) => handler(e.payload)),
@@ -72,11 +90,24 @@ const tauri = (): Backend => ({
   },
 });
 
+/** `shell` in a browser, where the panel is a page of its own (`?panel`). */
+export const browserShell: Shell = {
+  fitPanel: async () => {},
+  closePanel: async () => {},
+  showMain: async (place = "") => {
+    const url = new URL(location.href);
+    url.searchParams.delete("panel");
+    url.hash = place;
+    location.assign(url);
+  },
+  requestQuit: async () => {},
+};
+
 const bridgeUrl = new URLSearchParams(location.search).get("bridge");
 
-export const { api, onHostEvent, dialog, imageUrl, updater }: Backend =
+export const { api, onHostEvent, dialog, imageUrl, shell, updater }: Backend =
   "__TAURI_INTERNALS__" in window
     ? tauri()
     : bridgeUrl
-      ? (await import("./bridge")).bridge(bridgeUrl, deckImageUrl)
-      : (await import("./mock")).backend;
+      ? (await import("./bridge")).bridge(bridgeUrl, deckImageUrl, browserShell)
+      : (await import("./mock")).mock(browserShell);

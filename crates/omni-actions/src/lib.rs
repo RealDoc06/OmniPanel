@@ -11,7 +11,7 @@ pub mod obs;
 
 mod desktop;
 mod http;
-mod keys;
+pub mod keys;
 mod launch;
 mod media;
 mod proc;

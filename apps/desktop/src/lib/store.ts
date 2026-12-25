@@ -149,7 +149,7 @@ export function patchSettings(patch: Partial<Omit<Settings, SettingsSection>>, d
   editSettings((p) => ({ ...p, fields: { ...p.fields, ...patch } }), delay);
 }
 
-/** Changes fields of one nested settings section (usb, ai, obs, homeAssistant, voice). */
+/** Changes fields of one nested settings section (usb, ai, obs, homeAssistant, voice, menuBar). */
 export function patchSection<K extends SettingsSection>(key: K, patch: Partial<Settings[K]>, delay = 0) {
   editSettings((p) => ({ ...p, sections: { ...p.sections, [key]: { ...p.sections[key], ...patch } } }), delay);
 }
@@ -206,6 +206,20 @@ export function unpairDevice(id: string) {
 export function navigate(screen: Screen, anchor: string | null = null) {
   useApp.setState((s) => ({ screen, anchor, navigations: s.navigations + 1, unreadErrors: screen === "log" ? 0 : s.unreadErrors }));
 }
+
+const SCREENS: readonly Screen[] = ["decks", "profiles", "sound", "settings", "log"];
+
+/** Goes where the address says (`#settings-permissions`): how the shell opens a section (`show_main`). */
+function openHash() {
+  const [name, anchor] = location.hash.slice(1).split("-");
+  const screen = SCREENS.find((s) => s === name);
+  if (!screen) return;
+  navigate(screen, anchor ?? null);
+  // Cleared, so that asking for the same place again is a change.
+  history.replaceState(null, "", location.pathname + location.search);
+}
+openHash();
+window.addEventListener("hashchange", openHash);
 
 /**
  * Scrolls to the section `navigate(screen, anchor)` asked for, once the screen is mounted.

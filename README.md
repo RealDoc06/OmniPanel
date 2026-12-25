@@ -27,6 +27,8 @@ Android). Old devices are first-class: the deck works on Android 4.4 and iOS 9 b
   - Multi-actions, toggles, delays, pages and layout switching
 - **AI assistant.** Describe a button ("mute Discord and switch OBS to BRB") and OmniPanel builds the action or the
   script. OpenAI (`gpt-6-luna` by default), Anthropic, Ollama, OpenRouter or any OpenAI-compatible endpoint.
+- **Menu bar panel (macOS).** Click the icon for your speakers, microphones and app volumes, the voice changer and
+  any of your buttons. Choose what it shows in **Settings → Menu bar**; right-click the icon for the plain menu.
 - **Themes.** Built-in themes plus your own, for the app and per layout.
 - **Light.** Rust core, 9 MB app. In the background (window closed) OmniPanel is a single ~30 MB process; the
   UI's webview is destroyed on close and recreated on open. Decks are plain HTML/JS (~40 KB).
@@ -40,7 +42,7 @@ Download the installer for your OS from the [releases page](https://github.com/R
 | Platform | Package | Notes |
 | --- | --- | --- |
 | Windows 10/11 x64 | `*-setup.exe` | Installs WebView2 if missing (needs internet). Per-app volume works out of the box. |
-| macOS 11+ (universal) | `.dmg` | Per-app volume needs macOS 14.2+ and the "System Audio Recording" permission. Hotkey/typing actions need Accessibility permission. |
+| macOS 11+ (universal) | `.dmg` | Per-app volume needs macOS 14.2+ and the "System Audio Recording" permission. Hotkey/typing actions need Accessibility permission. **Settings → Permissions** shows and asks for each. |
 | Linux x86_64 | `.deb`, `.rpm`, `.AppImage` | Needs PulseAudio or PipeWire (`pactl`). Global hotkeys and key simulation need X11 (or XWayland). |
 | Linux arm64 | `.deb`, `.rpm`, `.AppImage` from the release workflow | Same as x86_64. |
 | Android, iOS, anything with a browser | none | These are decks. Open the deck URL, nothing to install. |

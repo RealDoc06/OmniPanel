@@ -9,6 +9,7 @@ import type {
   ActionOutcome,
   AppState,
   AudioDevices,
+  AudioDirection,
   AudioPermission,
   DeckSettings,
   GenerateRequest,
@@ -16,9 +17,12 @@ import type {
   HaEntity,
   HostRequest,
   InstalledApp,
+  MenuBarState,
   MixerState,
   ObsInventory,
   PairingInfo,
+  Permission,
+  PermissionStatus,
   Profile,
   Settings,
   Theme,
@@ -66,6 +70,20 @@ export const makeApi = (send: Send, quit: () => Promise<void>) => {
     requestAudioPermission: () => call<AudioPermission | null>({ cmd: "requestAudioPermission" }),
     setVolume: (target: VolumeTarget, value: number) => call<void>({ cmd: "setVolume", args: { target, value } }),
     setMuted: (target: VolumeTarget, muted: boolean) => call<void>({ cmd: "setMuted", args: { target, muted } }),
+
+    // Menu bar panel (what it shows is `settings.menuBar`)
+    getMenuBar: () => call<MenuBarState>({ cmd: "getMenuBar" }),
+    setDefaultDevice: (direction: AudioDirection, id: string) => call<void>({ cmd: "setDefaultDevice", args: { direction, id } }),
+    setDeviceVolume: (direction: AudioDirection, id: string, value: number) =>
+      call<void>({ cmd: "setDeviceVolume", args: { direction, id, value } }),
+    setDeviceMuted: (direction: AudioDirection, id: string, muted: boolean) =>
+      call<void>({ cmd: "setDeviceMuted", args: { direction, id, muted } }),
+    appIcon: (app: string) => call<string | null>({ cmd: "appIcon", args: { app } }),
+    pressButton: (id: string) => call<ActionOutcome>({ cmd: "pressButton", args: { id } }),
+
+    // macOS permissions
+    getPermissions: () => call<PermissionStatus[]>({ cmd: "getPermissions" }),
+    requestPermission: (permission: Permission) => call<PermissionStatus[]>({ cmd: "requestPermission", args: { permission } }),
 
     // Voice changer (enable / preset / devices are part of `settings.voice`)
     voiceDevices: () => call<AudioDevices>({ cmd: "voiceDevices" }),

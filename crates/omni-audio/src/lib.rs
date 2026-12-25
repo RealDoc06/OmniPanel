@@ -13,7 +13,7 @@
 
 pub use omni_core::{
     AppAudio, AppLevel, AppRoute, AudioCapabilities, AudioDeviceInfo, AudioDevices, AudioDirection, AudioPermission,
-    MixerState, VolumeState,
+    DeviceKind, DeviceLevel, MixerState, VolumeState,
 };
 
 #[cfg(target_os = "macos")]
@@ -61,6 +61,8 @@ pub type Result<T> = std::result::Result<T, AudioError>;
 /// endpoints, or the device an app plays on / records from.
 pub(crate) use omni_core::AudioDirection as Endpoint;
 
+const DEVICES_UNSUPPORTED: &str = "changing the system's audio devices is only available on macOS";
+
 /// What every platform backend implements. `AudioController` adds clamping and app matching.
 pub(crate) trait Backend: Send + Sync + Sized {
     fn new() -> Self;
@@ -85,6 +87,31 @@ pub(crate) trait Backend: Send + Sync + Sized {
     /// Devices apps can be sent to; none where `set_app_device` is unsupported.
     fn devices(&self) -> Result<AudioDevices> {
         Ok(AudioDevices::default())
+    }
+    /// Every device that can be the default one, with its own level (macOS).
+    fn device_levels(&self, _endpoint: Endpoint) -> Result<Vec<DeviceLevel>> {
+        Ok(Vec::new())
+    }
+    fn set_default_device(&self, _endpoint: Endpoint, _id: &str) -> Result<()> {
+        Err(AudioError::Unsupported(DEVICES_UNSUPPORTED.into()))
+    }
+    fn set_device_volume(&self, _endpoint: Endpoint, _id: &str, _volume: f32) -> Result<()> {
+        Err(AudioError::Unsupported(DEVICES_UNSUPPORTED.into()))
+    }
+    fn set_device_muted(&self, _endpoint: Endpoint, _id: &str, _muted: bool) -> Result<()> {
+        Err(AudioError::Unsupported(DEVICES_UNSUPPORTED.into()))
+    }
+    /// PNG of the app's icon.
+    fn app_icon(&self, _app: &str) -> Option<Vec<u8>> {
+        None
+    }
+    /// Permission to record the microphone; `None` where there is none to ask for.
+    fn microphone_permission(&self) -> Option<AudioPermission> {
+        None
+    }
+    /// Like `request_permission`, for the microphone.
+    fn request_microphone_permission(&self) -> Option<AudioPermission> {
+        None
     }
     /// Shows the system prompt for the permission in `capabilities().permission` when
     /// it was never asked, waits for the answer and returns the permission then.
@@ -184,6 +211,40 @@ impl AudioController {
     /// default. See [`Self::app`] for app matching.
     pub fn set_app_device(&self, app: &str, direction: AudioDirection, device: Option<&str>) -> Result<()> {
         self.platform.set_app_device(app, direction, device)
+    }
+
+    /// Speakers or microphones that can be the system default, with their own levels.
+    /// Only macOS lists them.
+    pub fn device_levels(&self, direction: AudioDirection) -> Result<Vec<DeviceLevel>> {
+        self.platform.device_levels(direction)
+    }
+
+    /// Makes the device with this [`DeviceLevel::id`] the system default.
+    pub fn set_default_device(&self, direction: AudioDirection, id: &str) -> Result<()> {
+        self.platform.set_default_device(direction, id)
+    }
+
+    /// `volume` is clamped to 0.0 - 1.0.
+    pub fn set_device_volume(&self, direction: AudioDirection, id: &str, volume: f32) -> Result<()> {
+        self.platform.set_device_volume(direction, id, clamp_volume(volume)?)
+    }
+
+    pub fn set_device_muted(&self, direction: AudioDirection, id: &str, muted: bool) -> Result<()> {
+        self.platform.set_device_muted(direction, id, muted)
+    }
+
+    /// PNG of an app's icon. See [`Self::app`] for matching.
+    pub fn app_icon(&self, app: &str) -> Option<Vec<u8>> {
+        self.platform.app_icon(app)
+    }
+
+    pub fn microphone_permission(&self) -> Option<AudioPermission> {
+        self.platform.microphone_permission()
+    }
+
+    /// Blocks until the user answers (or a timeout).
+    pub fn request_microphone_permission(&self) -> Option<AudioPermission> {
+        self.platform.request_microphone_permission()
     }
 
     /// App levels and output devices that differ from 100% / unmuted / default, to
