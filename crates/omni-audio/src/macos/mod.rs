@@ -55,8 +55,8 @@ use self::process::{AppGroup, Processes};
 use self::tap::{Source, Tap};
 use self::tcc::Permission;
 use crate::{
-    AppAudio, AppRoute, AudioCapabilities, AudioDevices, AudioError, Backend, Endpoint, Result, VolumeState, find_app,
-    find_device,
+    AppAudio, AppRoute, AudioCapabilities, AudioDevices, AudioError, Backend, DeviceLevel, Endpoint, Result,
+    VolumeState, find_app, find_device,
 };
 
 /// Health check / fallback poll while taps exist or wanted ones are missing: dead or
@@ -71,6 +71,8 @@ const CROSSFADE: Duration = Duration::from_millis(60);
 const RETRY: Duration = Duration::from_secs(5);
 /// How long an unanswered / denied permission status is reused (each check is an IPC to tccd).
 const PERMISSION_TTL: Duration = Duration::from_secs(2);
+/// How long a permission prompt is waited for: long enough to read it.
+const PROMPT_TIMEOUT: Duration = Duration::from_secs(120);
 
 const PERMISSION_HINT: &str = "allow OmniPanel under System Settings > Privacy & Security > \
      Screen & System Audio Recording (System Audio Recording Only)";
@@ -319,7 +321,7 @@ impl State {
         let status = match self.checked {
             Some((at, status)) if at.elapsed() < PERMISSION_TTL => status,
             _ => {
-                let status = tcc::status();
+                let status = tcc::status(tcc::SYSTEM_AUDIO);
                 self.granted = status == Some(Permission::Granted);
                 self.checked = Some((Instant::now(), status));
                 status
@@ -563,6 +565,10 @@ fn aggregate(device: ObjectId) -> bool {
     device::transport(device) == kAudioDeviceTransportTypeAggregate
 }
 
+fn connected(uid: &str) -> Result<ObjectId> {
+    ca::device_with_uid(uid).ok_or_else(|| AudioError::DeviceNotFound(uid.into()))
+}
+
 /// This process's HAL object (excluded from the master tap: our own output is the
 /// re-rendered audio, tapping it would feed back).
 fn own_process() -> Option<ObjectId> {
@@ -700,7 +706,7 @@ impl Platform {
                     state.prompted = true;
                     let answer = state.prompt_answer.clone();
                     // The callback must not take the state lock: it may run before `request` returns.
-                    tcc::request(move |ok| {
+                    tcc::request(tcc::SYSTEM_AUDIO, move |ok| {
                         answer.store(if ok { Answer::Granted } else { Answer::Denied } as u8, Release);
                         let _ = wake.send(Msg::Wake);
                     });
@@ -724,15 +730,46 @@ impl Platform {
         Ok(tx)
     }
 
-    /// Default output plus the controls it lacks, when a software master can stand in.
-    fn soft_master(&self) -> Result<(ObjectId, Controls)> {
-        let device = device::default_device(Endpoint::Output)?;
-        let controls = if tap::supported() {
+    /// The controls of the default output `device`: for those it lacks, a software
+    /// master can stand in.
+    fn soft_master(&self, device: ObjectId) -> Controls {
+        if tap::supported() {
             self.shared.lock().controls(device)
         } else {
             Controls { volume: true, mute: true } // no taps: the device's controls or nothing
-        };
-        Ok((device, controls))
+        }
+    }
+
+    // Levels of `device`, the default one of `endpoint`. The caller looks it up once, so
+    // a default that changes meanwhile can't mix up two devices.
+
+    fn default_level(&self, device: ObjectId, endpoint: Endpoint) -> Result<VolumeState> {
+        if endpoint == Endpoint::Input {
+            return device::state(device, endpoint);
+        }
+        let controls = self.soft_master(device);
+        if controls.volume && controls.mute {
+            return device::state(device, endpoint);
+        }
+        let soft = self.shared.lock().master;
+        Ok(VolumeState {
+            volume: if controls.volume { device::volume(device, endpoint)?.unwrap_or(1.0) } else { soft.volume },
+            muted: if controls.mute { device::muted(device, endpoint)?.unwrap_or(false) } else { soft.muted },
+        })
+    }
+
+    fn set_default_volume(&self, device: ObjectId, endpoint: Endpoint, volume: f32) -> Result<()> {
+        if endpoint == Endpoint::Output && !self.soft_master(device).volume {
+            return self.update_master(device, |level| level.volume = volume);
+        }
+        device::set_volume(device, endpoint, volume)
+    }
+
+    fn set_default_muted(&self, device: ObjectId, endpoint: Endpoint, muted: bool) -> Result<()> {
+        if endpoint == Endpoint::Output && !self.soft_master(device).mute {
+            return self.update_master(device, |level| level.muted = muted);
+        }
+        device::set_muted(device, endpoint, muted)
     }
 }
 
@@ -792,8 +829,6 @@ impl Backend for Platform {
     }
 
     fn request_permission(&self) -> Option<Permission> {
-        /// Long enough to read the prompt; the UI waits this long at most.
-        const ANSWER: Duration = Duration::from_secs(120);
         let answer = {
             let mut state = self.shared.lock();
             let permission = state.permission();
@@ -809,7 +844,7 @@ impl Backend for Platform {
             }
             state.prompt_answer.clone()
         };
-        let deadline = Instant::now() + ANSWER;
+        let deadline = Instant::now() + PROMPT_TIMEOUT;
         while answer.load(Acquire) == Answer::None as u8 && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -818,39 +853,72 @@ impl Backend for Platform {
         state.permission()
     }
 
+    fn microphone_permission(&self) -> Option<Permission> {
+        tcc::status(tcc::MICROPHONE)
+    }
+
+    fn request_microphone_permission(&self) -> Option<Permission> {
+        if self.microphone_permission() == Some(Permission::Undetermined) {
+            let (tx, answer) = mpsc::channel();
+            tcc::request(tcc::MICROPHONE, move |_| {
+                let _ = tx.send(());
+            });
+            let _ = answer.recv_timeout(PROMPT_TIMEOUT);
+        }
+        self.microphone_permission()
+    }
+
+    /// The default output's level is the one the master controls, in software or not.
+    fn device_levels(&self, endpoint: Endpoint) -> Result<Vec<DeviceLevel>> {
+        let default = device::default_device(endpoint).ok();
+        let levels = device::selectable(endpoint)?.into_iter().filter_map(|device| {
+            let is_default = Some(device) == default;
+            Some(DeviceLevel {
+                id: device::uid(device).ok()?,
+                name: device::name(device),
+                kind: device::kind(device),
+                is_default,
+                level: if is_default { self.default_level(device, endpoint) } else { device::state(device, endpoint) }
+                    .ok(),
+            })
+        });
+        Ok(levels.collect())
+    }
+
+    fn set_default_device(&self, endpoint: Endpoint, id: &str) -> Result<()> {
+        device::set_default_device(endpoint, connected(id)?)
+    }
+
+    fn set_device_volume(&self, endpoint: Endpoint, id: &str, volume: f32) -> Result<()> {
+        let device = connected(id)?;
+        if device::default_device(endpoint).is_ok_and(|default| default == device) {
+            return self.set_default_volume(device, endpoint, volume);
+        }
+        device::set_volume(device, endpoint, volume)
+    }
+
+    fn set_device_muted(&self, endpoint: Endpoint, id: &str, muted: bool) -> Result<()> {
+        let device = connected(id)?;
+        if device::default_device(endpoint).is_ok_and(|default| default == device) {
+            return self.set_default_muted(device, endpoint, muted);
+        }
+        device::set_muted(device, endpoint, muted)
+    }
+
+    fn app_icon(&self, app: &str) -> Option<Vec<u8>> {
+        process::icon(i32::try_from(self.find(app).ok()?.pid?).ok()?)
+    }
+
     fn endpoint(&self, endpoint: Endpoint) -> Result<VolumeState> {
-        if endpoint == Endpoint::Input {
-            return device::state(device::default_device(endpoint)?, endpoint);
-        }
-        let (device, controls) = self.soft_master()?;
-        if controls.volume && controls.mute {
-            return device::state(device, endpoint);
-        }
-        let soft = self.shared.lock().master;
-        Ok(VolumeState {
-            volume: if controls.volume { device::volume(device, endpoint)?.unwrap_or(1.0) } else { soft.volume },
-            muted: if controls.mute { device::muted(device, endpoint)?.unwrap_or(false) } else { soft.muted },
-        })
+        self.default_level(device::default_device(endpoint)?, endpoint)
     }
 
     fn set_endpoint_volume(&self, endpoint: Endpoint, volume: f32) -> Result<()> {
-        if endpoint == Endpoint::Output {
-            let (device, controls) = self.soft_master()?;
-            if !controls.volume {
-                return self.update_master(device, |level| level.volume = volume);
-            }
-        }
-        device::set_volume(device::default_device(endpoint)?, endpoint, volume)
+        self.set_default_volume(device::default_device(endpoint)?, endpoint, volume)
     }
 
     fn set_endpoint_muted(&self, endpoint: Endpoint, muted: bool) -> Result<()> {
-        if endpoint == Endpoint::Output {
-            let (device, controls) = self.soft_master()?;
-            if !controls.mute {
-                return self.update_master(device, |level| level.muted = muted);
-            }
-        }
-        device::set_muted(device::default_device(endpoint)?, endpoint, muted)
+        self.set_default_muted(device::default_device(endpoint)?, endpoint, muted)
     }
 
     fn apps(&self) -> Result<Vec<AppAudio>> {
@@ -1073,7 +1141,7 @@ mod tests {
     fn software_master_composes_with_app_taps() {
         require_permission();
         let platform = Platform::new();
-        let (_, controls) = platform.soft_master().unwrap();
+        let controls = platform.soft_master(device::default_device(Endpoint::Output).unwrap());
         if controls.volume {
             eprintln!("skipped: the default output has its own volume control");
             return;

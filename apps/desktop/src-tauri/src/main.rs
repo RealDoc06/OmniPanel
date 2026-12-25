@@ -5,6 +5,7 @@
 
 mod commands;
 mod hotkeys;
+mod panel;
 mod tray;
 mod updater;
 mod window;
@@ -63,6 +64,7 @@ fn main() {
         .manage(hotkeys::Registered::default())
         .manage(QuitState::default())
         .manage(updater::Updates::default())
+        .manage(panel::Panel::default())
         .on_menu_event(|app, event| {
             if event.id().as_ref() == "app-quit" {
                 request_quit(app);
@@ -107,8 +109,16 @@ fn main() {
                 api.prevent_exit();
             }
         }
-        RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == window::MAIN => {
-            window::on_destroyed(app);
+        RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } => {
+            window::sync_ui_active(app, Some(&label));
+            if label == window::MAIN {
+                window::on_destroyed(app);
+            }
+        }
+        RunEvent::WindowEvent { label, event: tauri::WindowEvent::Focused(false), .. } if label == panel::PANEL => {
+            if let Some(panel) = app.get_webview_window(panel::PANEL) {
+                panel::close(&panel);
+            }
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => window::show(app),
@@ -199,7 +209,7 @@ fn forward_events(app: AppHandle, host: Host) {
                         let (app, host) = (app.clone(), host.clone());
                         let _ = tauri::async_runtime::spawn_blocking(move || sync_with_config(&app, &host)).await;
                     }
-                    if app.get_webview_window(window::MAIN).is_some() {
+                    if !app.webview_windows().is_empty() {
                         let _ = app.emit("host-event", &event);
                     }
                 }

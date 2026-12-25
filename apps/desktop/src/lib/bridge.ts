@@ -7,7 +7,7 @@ import type { Backend } from "./backend";
 
 const noUpdater = () => Promise.reject("Updates only work in the OmniPanel app.");
 
-export function bridge(base: string, imageUrl: Backend["imageUrl"]): Backend {
+export function bridge(base: string, imageUrl: Backend["imageUrl"], shell: Backend["shell"]): Backend {
   const send: Send = async (request, options) => {
     const response = await fetch(`${base}/invoke`, {
       method: "POST",
@@ -31,6 +31,7 @@ export function bridge(base: string, imageUrl: Backend["imageUrl"]): Backend {
       save: async (defaultPath) => window.prompt("Save to", defaultPath),
     },
     imageUrl,
+    shell,
     // The engine alone has no updater: it belongs to the app shell.
     updater: {
       status: async () => ({ state: "idle" }),

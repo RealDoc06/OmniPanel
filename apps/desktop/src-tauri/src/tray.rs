@@ -1,11 +1,12 @@
-//! Tray icon and menu.
+//! Tray icon and menu. On macOS a click opens the menu bar panel (`panel.rs`) and a
+//! right click the menu; elsewhere a click opens the window.
 
 use tauri::AppHandle;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-use crate::window;
+use crate::{panel, window};
 
 /// Fails when this desktop can't show one; never panics.
 pub fn create(app: &AppHandle) -> anyhow::Result<()> {
@@ -20,15 +21,22 @@ pub fn create(app: &AppHandle) -> anyhow::Result<()> {
         .tooltip("OmniPanel")
         .menu(&menu)
         .icon_as_template(macos)
-        .show_menu_on_left_click(macos)
+        .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" | "update" => window::show(app),
             "quit" => crate::request_quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                window::show(tray.app_handle());
+            let TrayIconEvent::Click { button, button_state, rect, .. } = event else { return };
+            let app = tray.app_handle();
+            match (button, button_state) {
+                // On press, like every other menu bar item.
+                (MouseButton::Left, MouseButtonState::Down) if cfg!(target_os = "macos") => panel::toggle(app, rect),
+                // The menu takes the panel's place.
+                (MouseButton::Right, MouseButtonState::Down) => panel::close_panel(app.clone()),
+                (MouseButton::Left, MouseButtonState::Up) if !cfg!(target_os = "macos") => window::show(app),
+                _ => {}
             }
         });
     if let Some(icon) = icon {

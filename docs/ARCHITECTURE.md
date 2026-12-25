@@ -25,7 +25,7 @@ Linux. Any device with a browser (old phones, tablets, laptops) becomes a deck.
 | `crates/omni-actions` | Executes leaf actions: keys, apps, scripts, media, volume, system, HTTP, OBS (obs-websocket v5), Home Assistant. Installed-app discovery. |
 | `crates/omni-ai` | LLM providers (OpenAI default `gpt-6-luna`, Anthropic, Ollama, OpenRouter, custom OpenAI-compatible) that turn a description into a `GeneratedControl`. |
 | `crates/omni-host` | The engine: config store, deck server, pairing, sessions, dispatcher, state feedback, USB (adb) bridge. No Tauri dependency, testable headless. |
-| `apps/desktop/src-tauri` | Tauri shell: commands, tray, window lifecycle, global shortcuts, autostart, app updates. |
+| `apps/desktop/src-tauri` | Tauri shell: commands, tray, menu bar panel, window lifecycle, global shortcuts, autostart, app updates. |
 | `apps/desktop/src` | Desktop UI (React 19, Vite, Tailwind 4, Zustand). |
 | `apps/deck` | Deck web client. Vanilla TypeScript compiled to ES5, served by the host. |
 | `packages/protocol` | TypeScript types generated from `omni-core` (`pnpm gen:types`). |
@@ -36,6 +36,13 @@ Linux. Any device with a browser (old phones, tablets, laptops) becomes a deck.
 - **Low resource usage.** Rust host; the UI webview is destroyed when the window
   closes (app keeps running in the tray, ~15-30 MB). The deck client is
   dependency-free vanilla JS. No polling unless something on screen needs it.
+- **Menu bar panel** (macOS, `panel.rs`): a second, borderless window running the same
+  UI bundle (`index.html?panel`), created on click and destroyed when it loses focus,
+  so it costs next to no memory while closed (wry keeps ~0.1 MB per opening). Its
+  rounded corners need a transparent window, hence `macOSPrivateApi`. Windows and
+  Linux keep the tray menu.
+- **Permissions** (macOS) are read and requested in `omni-host/src/permissions.rs`.
+  Automation and Local Network have no status to read: macOS asks on first use.
 - **Old devices.** Deck client output is ES5 (Android 4.4 / iOS 9 baseline): no
   Promise/fetch/Map/Set/CSS variables/CSS grid; layout is computed in JS.
 - **Pairing.** The desktop shows a 6-digit code (valid 10 min). The deck sends it

@@ -153,13 +153,13 @@ impl AppCapture {
         if GRANTED.load(Relaxed) {
             return Ok(());
         }
-        match tcc::status() {
+        match tcc::status(tcc::SYSTEM_AUDIO) {
             Some(Permission::Granted) | None => Ok(()),
             Some(Permission::Denied) => Err(AudioError::Permission(PERMISSION_HINT.into())),
             Some(Permission::Undetermined) => {
                 if !PROMPTED.swap(true, Relaxed) {
                     let changed = self.changed.clone();
-                    tcc::request(move |granted| {
+                    tcc::request(tcc::SYSTEM_AUDIO, move |granted| {
                         GRANTED.fetch_or(granted, Relaxed);
                         changed();
                     });

@@ -1,4 +1,4 @@
-// App settings: theme, general, OBS Studio, Home Assistant, AI assistant, advanced
+// App settings: theme, general, menu bar and permissions (macOS), OBS Studio, Home Assistant, AI assistant, advanced
 // (network port, USB, settings folder, activity log), updates and about. Every section has a
 // `settings-{anchor}` id, so `navigate("settings", anchor)` scrolls to it.
 import type { AiProvider, AiSettings as AiConfig } from "@omni/protocol";
@@ -11,6 +11,8 @@ import { flushSettings, navigate, patchSection, patchSettings, quit, run, useAnc
 import { installUpdate, useUpdate } from "../../lib/updates";
 import { cx, errorMessage } from "../../lib/util";
 import { HaSettings, ObsSettings } from "./Connections";
+import { MenuBarSettings } from "./MenuBar";
+import { PermissionSettings } from "./Permissions";
 import { ThemeSettings } from "./Themes";
 
 const TEXT_DELAY = 500;
@@ -30,6 +32,7 @@ function Link({ url, children }: { url: string; children: string }) {
 
 export function SettingsScreen() {
   useAnchor("settings");
+  const mac = useIsMac();
   return (
     <>
       <ScreenHeader title="Settings" />
@@ -38,6 +41,8 @@ export function SettingsScreen() {
           <ThemeSettings />
         </Section>
         <GeneralSettings />
+        {mac && <MenuBarSettings />}
+        {mac && <PermissionSettings />}
         <ObsSettings PortInput={PortField} />
         <HaSettings />
         <AiSettings />

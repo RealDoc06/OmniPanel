@@ -37,6 +37,10 @@ pub struct StateContext {
 }
 
 impl StateContext {
+    pub fn with_audio(self, audio: AudioSnapshot) -> Self {
+        Self { audio, ..self }
+    }
+
     pub fn state_for(&self, control: &Control, profile_id: &str, page_id: &str) -> ControlState {
         let mut state = ControlState { id: control.id.clone(), ..ControlState::default() };
         match &control.kind {

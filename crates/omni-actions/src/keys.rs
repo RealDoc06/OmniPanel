@@ -248,6 +248,14 @@ fn connect() -> Result<Enigo> {
     })
 }
 
+/// Whether macOS lets OmniPanel press keys (Accessibility). With `prompt`, a missing
+/// permission also shows the system prompt that leads to System Settings.
+#[cfg(target_os = "macos")]
+pub fn permitted(prompt: bool) -> bool {
+    let settings = Settings { open_prompt_to_get_permissions: prompt, ..Settings::default() };
+    !matches!(Enigo::new(&settings), Err(enigo::NewConError::NoPermission))
+}
+
 fn with_enigo<T>(work: impl FnOnce(&mut Enigo) -> InputResult<T>) -> Result<T> {
     let mut slot = ENIGO.lock().unwrap_or_else(PoisonError::into_inner);
     let enigo = match &mut *slot {

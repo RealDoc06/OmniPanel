@@ -1,8 +1,9 @@
-//! "System Audio Recording" permission (TCC service `kTCCServiceAudioCapture`).
+//! "System Audio Recording" and microphone permissions.
 //!
-//! There is no public API to query it; like other tap-based apps we use the private
+//! There is no public API to query the first; like other tap-based apps we use the private
 //! `TCCAccessPreflight` / `TCCAccessRequest` from TCC.framework, loaded at runtime.
-//! When they are missing we simply try, and macOS prompts on first tap use.
+//! When they are missing we simply try, and macOS prompts on first tap use. The
+//! microphone goes through the same two functions, which saves linking AVFoundation.
 
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -39,14 +40,14 @@ fn tcc() -> Option<&'static Tcc> {
     .as_ref()
 }
 
-fn service() -> objc2_core_foundation::CFRetained<CFString> {
-    CFString::from_static_str("kTCCServiceAudioCapture")
-}
+/// TCC service names.
+pub const SYSTEM_AUDIO: &str = "kTCCServiceAudioCapture";
+pub const MICROPHONE: &str = "kTCCServiceMicrophone";
 
 /// `None` when the private API is unavailable.
-pub fn status() -> Option<Permission> {
+pub fn status(service: &'static str) -> Option<Permission> {
     let tcc = tcc()?;
-    Some(match unsafe { (tcc.preflight)(&*service(), std::ptr::null()) } {
+    Some(match unsafe { (tcc.preflight)(&*CFString::from_static_str(service), std::ptr::null()) } {
         0 => Permission::Granted,
         1 => Permission::Denied,
         _ => Permission::Undetermined,
@@ -55,10 +56,10 @@ pub fn status() -> Option<Permission> {
 
 /// Shows the system prompt (once per app); `done(granted)` runs on a TCC queue.
 /// Returns false when the API is unavailable.
-pub fn request(done: impl Fn(bool) + Send + Sync + 'static) -> bool {
+pub fn request(service: &'static str, done: impl Fn(bool) + Send + Sync + 'static) -> bool {
     let Some(tcc) = tcc() else { return false };
     let block = RcBlock::new(move |granted: u8| done(granted != 0));
     // TCC copies the block, so ours can be released when this returns.
-    unsafe { (tcc.request)(&*service(), std::ptr::null(), RcBlock::as_ptr(&block).cast()) };
+    unsafe { (tcc.request)(&*CFString::from_static_str(service), std::ptr::null(), RcBlock::as_ptr(&block).cast()) };
     true
 }
